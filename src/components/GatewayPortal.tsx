@@ -18,80 +18,7 @@ interface GatewayPortalProps {
   onAddToBag: (item: AccessoryItem) => void;
 }
 
-const FALLBACK_GATEWAY_PROMOS: AccessoryItem[] = [
-  {
-    id: 'women-pearl-01',
-    sku: 'SRA-WM-201',
-    division: 'women',
-    databaseSource: 'women_articles_single',
-    name: 'Baroque Pearl Vermeil Hoops',
-    category: 'Jewelry',
-    price: 1850,
-    originalPrice: 2300,
-    material: '18k Gold Vermeil & Freshwater Pearl',
-    finish: 'Brushed Warm Gold',
-    stock: 3,
-    editionLabel: 'Single Article',
-    dimensions: '28mm drop · Detachable pearl',
-    description:
-      'Hand-sculpted organic hoops paired with natural luminous baroque freshwater pearls on secure hinge-post clasps.',
-    imageUrl: '/src/assets/images/women_pearl_earrings_1796593053888.jpg',
-  },
-  {
-    id: 'men-chrono-01',
-    sku: 'SRA-MN-101',
-    division: 'men',
-    databaseSource: 'men_accessories_single',
-    name: 'Obsidian Chronograph 40mm',
-    category: 'Timepieces',
-    price: 3400,
-    originalPrice: 4200,
-    material: 'Bead-blasted 316L Stainless Steel',
-    finish: 'Matte Obsidian PVD',
-    stock: 4,
-    editionLabel: 'Single Piece',
-    dimensions: '40mm diameter · 9.4mm profile · 20mm strap',
-    description:
-      'Architectural matte black dial with recessed sub-registers, sapphire crystal, and vegetable-tanned Italian calfskin strap.',
-    imageUrl: '/src/assets/images/men_chronograph_watch_1796593052779.jpg',
-  },
-  {
-    id: 'women-pouch-07',
-    sku: 'SRA-WM-207',
-    division: 'women',
-    databaseSource: 'women_articles_single',
-    name: 'Ivory Calfskin Phone Pouch',
-    category: 'Phone Pouches',
-    price: 1950,
-    originalPrice: 2400,
-    material: 'Supple Grained Calfskin & Satin Brass',
-    finish: 'Chalk Ivory / Satin Gold',
-    stock: 5,
-    editionLabel: 'Single Article',
-    dimensions: '180mm × 108mm × 26mm · Detachable strap',
-    description:
-      'Sculpted vertical phone pouch in luminous pebble leather with custom geometric turn-lock clasp, suede lining, and slender shoulder strap.',
-    imageUrl: '/src/assets/images/women_phone_pouch_1796604504069.jpg',
-  },
-  {
-    id: 'men-pouch-07',
-    sku: 'SRA-MN-107',
-    division: 'men',
-    databaseSource: 'men_accessories_single',
-    name: 'Matte Calfskin Phone Pouch',
-    category: 'Phone Pouches',
-    price: 1750,
-    originalPrice: 2150,
-    material: 'Full-Grain Pebble Calfskin & Gunmetal Steel',
-    finish: 'Matte Obsidian / Brushed Clasp',
-    stock: 5,
-    editionLabel: 'Single Piece',
-    dimensions: '185mm × 110mm × 28mm · Adjustable strap',
-    description:
-      'Vertical crossbody phone pouch tailored in grained calfskin with soft microfiber interior, rear card slot, and quick-release gunmetal clasp.',
-    imageUrl: '/src/assets/images/men_phone_pouch_1796604502332.jpg',
-  },
-];
+const FALLBACK_GATEWAY_PROMOS: AccessoryItem[] = [];
 
 export function GatewayPortal({
   overview,
@@ -103,22 +30,17 @@ export function GatewayPortal({
 }: GatewayPortalProps) {
   const t = getTranslations(lang);
 
-  const menCount = overview?.men.itemCount ?? 8;
-  const womenCount = overview?.women.itemCount ?? 8;
+  const menCount = overview?.men.itemCount ?? 18;
+  const womenCount = overview?.women.itemCount ?? 0;
   const pochettesCount = overview?.pochettes?.itemCount ?? 0;
   const promoItems =
     overview?.promoItems && overview.promoItems.length > 0
       ? overview.promoItems
       : FALLBACK_GATEWAY_PROMOS;
 
-  const rawMenCats = overview?.men.categories ?? ['Timepieces', 'Eyewear', 'Wristwear'];
-  const rawWomenCats = overview?.women.categories ?? ['Jewelry', 'Leather Goods', 'Silk'];
+  const rawMenCats = overview?.men.categories ?? ['Eyewear'];
 
   const menCategories = rawMenCats
-    .slice(0, 3)
-    .map((c) => translateCategory(c, lang))
-    .join(' · ');
-  const womenCategories = rawWomenCats
     .slice(0, 3)
     .map((c) => translateCategory(c, lang))
     .join(' · ');
@@ -175,7 +97,7 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.men.heroImage ||
-              '/src/assets/images/gateway_men_accessories_1796593053207.jpg'
+              'images/gateway_men_accessories_1796593053207.jpg'
             }
             alt={t.gateway.menImageAlt}
             referrerPolicy="no-referrer"
@@ -233,7 +155,7 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.women.heroImage ||
-              '/src/assets/images/gateway_women_articles_1796593052986.jpg'
+              'images/gateway_women_articles_1796593052986.jpg'
             }
             alt={t.gateway.womenImageAlt}
             referrerPolicy="no-referrer"
@@ -252,22 +174,11 @@ export function GatewayPortal({
           />
 
           <div className="relative z-10 p-5 md:p-6 flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-xs text-[#EFEAD8] font-medium">
-              <span className="truncate">{womenCategories}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums shrink-0">
-                {t.gateway.womenCountLabel(womenCount)}
-              </span>
-            </div>
-
             <div className="flex items-end justify-between gap-3">
               <div>
                 <h2 className="font-women-display text-2xl sm:text-3xl lg:text-2xl xl:text-[25px] font-semibold text-[#FBF9F3] ltr:tracking-[0.04em] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
                   {t.gateway.womenTitle}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#EFEAD8] mt-1">
-                  {t.gateway.womenSubtitle}
-                </p>
               </div>
               <span className="shrink-0 w-10 h-10 rounded-2xl bg-[#FBF9F3] text-[#4A1C21] flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:scale-105 group-hover:bg-[#4A1C21] group-hover:text-[#FBF9F3]">
                 <ArrowUpRight className="w-5 h-5 rtl:-rotate-90" />
@@ -291,7 +202,7 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.pochettes?.heroImage ||
-              '/src/assets/images/gateway_mobile_pochettes_1796771549824.jpg'
+              'images/gateway_mobile_pochettes_1796771549824.jpg'
             }
             alt={t.gateway.pochettesImageAlt}
             referrerPolicy="no-referrer"

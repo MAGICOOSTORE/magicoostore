@@ -177,6 +177,8 @@ export interface TranslationBundle {
     cityPlaceholder: string;
     confirmingOrder: string;
     confirmOrderWithPrice: (price: string) => string;
+    sendWhatsappCta: string;
+    whatsappPromptNote: string;
     genericOrderError: string;
     orderConfirmedBanner: (orderNumber: string) => string;
     orderConfirmedStatus: string;
@@ -200,7 +202,7 @@ export interface TranslationBundle {
 
 const BUNDLES: Record<Language, TranslationBundle> = {
   en: {
-    documentTitle: 'SÉRA — Mobile Accessories Atelier',
+    documentTitle: 'MAGICOO — Mobile Accessories Atelier',
     languageGroupLabel: 'Language selector',
     nav: {
       primaryAria: 'Primary navigation',
@@ -276,7 +278,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       emptyTitle: 'No matching pieces',
       emptySubtitle: 'Try clearing your category filter or search query.',
       catalogEmptyTitle: 'No products in this collection',
-      catalogEmptySubtitle: 'Products added to Mobile Pochettes will appear here.',
+      catalogEmptySubtitle: 'Products added to this collection will appear here.',
       resetFilters: 'Reset Filters',
     },
     promo: {
@@ -353,11 +355,13 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       addressPlaceholder: '42 Rue Royal',
       city: 'City',
       cityPlaceholder: 'Casablanca',
-      confirmingOrder: 'Confirming Order...',
-      confirmOrderWithPrice: (price) => `Confirm Order — ${price}`,
+      confirmingOrder: 'Preparing WhatsApp Order...',
+      confirmOrderWithPrice: (price) => `Order via WhatsApp — ${price}`,
+      sendWhatsappCta: 'Send Order on WhatsApp',
+      whatsappPromptNote: 'Tap below to send your order details directly on WhatsApp.',
       genericOrderError: 'Could not complete order.',
-      orderConfirmedBanner: (orderNumber) => `Order #${orderNumber} Confirmed`,
-      orderConfirmedStatus: 'Confirmed — Preparing Single-Piece Dispatch',
+      orderConfirmedBanner: (orderNumber) => `Order #${orderNumber} Ready`,
+      orderConfirmedStatus: 'Tap Send Order on WhatsApp to finalize your Cash-on-Delivery dispatch.',
       deliveryRecipient: 'Delivery Recipient',
       continueBrowsing: 'Continue Browsing',
       validationErrors: {
@@ -372,7 +376,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       maxStockReached: (name) => `Maximum available stock reached for ${name}`,
     },
     footer: {
-      brand: 'SÉRA Accessories Atelier',
+      brand: 'MAGICOO Accessories Atelier',
       men: "Men's Accessories",
       women: "Women's Articles",
       pochettes: 'Mobile Pochettes',
@@ -394,7 +398,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
   },
 
   fr: {
-    documentTitle: "SÉRA — Atelier d'Accessoires Mobile",
+    documentTitle: "MAGICOO — Atelier d'Accessoires Mobile",
     languageGroupLabel: 'Sélecteur de langue',
     nav: {
       primaryAria: 'Navigation principale',
@@ -474,7 +478,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
         'Essayez de réinitialiser le filtre de catégorie ou votre recherche.',
       catalogEmptyTitle: 'Aucun produit dans cette collection',
       catalogEmptySubtitle:
-        'Les produits ajoutés aux Pochettes Mobile apparaîtront ici.',
+        'Les produits ajoutés à cette collection apparaîtront ici.',
       resetFilters: 'Réinitialiser',
     },
     promo: {
@@ -552,11 +556,13 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       addressPlaceholder: '42 Rue Royale',
       city: 'Ville',
       cityPlaceholder: 'Casablanca',
-      confirmingOrder: 'Confirmation en cours...',
-      confirmOrderWithPrice: (price) => `Confirmer la commande — ${price}`,
+      confirmingOrder: 'Préparation WhatsApp...',
+      confirmOrderWithPrice: (price) => `Commander via WhatsApp — ${price}`,
+      sendWhatsappCta: 'Envoyer la commande sur WhatsApp',
+      whatsappPromptNote: 'Appuyez ci-dessous pour envoyer votre commande sur WhatsApp.',
       genericOrderError: 'Impossible de finaliser la commande.',
-      orderConfirmedBanner: (orderNumber) => `Commande #${orderNumber} Confirmée`,
-      orderConfirmedStatus: 'Confirmée — Préparation de l’expédition pièce unique',
+      orderConfirmedBanner: (orderNumber) => `Commande #${orderNumber} Prête`,
+      orderConfirmedStatus: 'Appuyez sur Envoyer sur WhatsApp pour finaliser la livraison.',
       deliveryRecipient: 'Destinataire de livraison',
       continueBrowsing: 'Continuer la visite',
       validationErrors: {
@@ -571,7 +577,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       maxStockReached: (name) => `Stock maximal disponible atteint pour ${name}`,
     },
     footer: {
-      brand: "Atelier d'Accessoires SÉRA",
+      brand: "Atelier d'Accessoires MAGICOO",
       men: 'Accessoires Homme',
       women: 'Articles Femme',
       pochettes: 'Pochettes Mobile',
@@ -946,7 +952,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
   },
 
   ar: {
-    documentTitle: 'SÉRA — أتيليه الإكسسوارات للموبايل',
+    documentTitle: 'MAGICOO — أتيليه الإكسسوارات للموبايل',
     languageGroupLabel: 'محدد اللغة',
     nav: {
       primaryAria: 'التنقل الرئيسي',
@@ -1018,7 +1024,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       emptyTitle: 'لا توجد قطع مطابقة',
       emptySubtitle: 'جرّب مسح فلتر الفئة أو عبارة البحث.',
       catalogEmptyTitle: 'لا توجد منتجات في هذه المجموعة',
-      catalogEmptySubtitle: 'ستظهر المنتجات المضافة إلى حافظات الموبايل هنا.',
+      catalogEmptySubtitle: 'ستظهر المنتجات المضافة إلى هذه المجموعة هنا.',
       resetFilters: 'إعادة تعيين الفلاتر',
     },
     promo: {
@@ -1095,11 +1101,13 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       addressPlaceholder: '42 شارع رويال',
       city: 'المدينة',
       cityPlaceholder: 'الدار البيضاء',
-      confirmingOrder: 'جاري تأكيد الطلب...',
-      confirmOrderWithPrice: (price) => `تأكيد الطلب — ${price}`,
+      confirmingOrder: 'جاري تجهيز طلب واتساب...',
+      confirmOrderWithPrice: (price) => `اطلب عبر واتساب — ${price}`,
+      sendWhatsappCta: 'إرسال الطلب عبر واتساب',
+      whatsappPromptNote: 'اضغط أدناه لإرسال تفاصيل طلبك مباشرة عبر واتساب.',
       genericOrderError: 'تعذر إتمام الطلب.',
-      orderConfirmedBanner: (orderNumber) => `تم تأكيد الطلب #${orderNumber}`,
-      orderConfirmedStatus: 'مؤكد — جاري تجهيز شحنة القطعة الفردية',
+      orderConfirmedBanner: (orderNumber) => `الطلب #${orderNumber} جاهز`,
+      orderConfirmedStatus: 'اضغط على إرسال عبر واتساب لتأكيد التوصيل والدفع عند الاستلام.',
       deliveryRecipient: 'المستلم',
       continueBrowsing: 'مواصلة التسوق',
       validationErrors: {
@@ -1114,7 +1122,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       maxStockReached: (name) => `تم بلوغ الحد الأقصى المتاح من ${name}`,
     },
     footer: {
-      brand: 'أتيليه سيرا للإكسسوارات',
+      brand: 'أتيليه MAGICOO للإكسسوارات',
       men: 'إكسسوارات الرجال',
       women: 'منتجات النساء',
       pochettes: 'حافظات الموبايل',

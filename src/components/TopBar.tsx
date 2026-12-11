@@ -72,8 +72,8 @@ export function TopBar({
   liveSearchItems = [],
   promoOnly = false,
   onTogglePromoOnly,
-  menCount = 8,
-  womenCount = 8,
+  menCount = 18,
+  womenCount = 0,
   pochettesCount = 0,
 }: TopBarProps) {
   const isWomen = theme === 'women' || (!theme && isWomenTheme);
@@ -111,14 +111,7 @@ export function TopBar({
 
   const defaultCategories = [
     'All',
-    'Timepieces',
-    'Jewelry',
-    'Leather',
     'Eyewear',
-    'Wristwear',
-    'Rings',
-    'Phone Pouches',
-    'Silk',
   ];
   const filterCategories = categories.length > 0 ? categories : defaultCategories;
 
@@ -310,7 +303,7 @@ export function TopBar({
               className="flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-950"
             >
               <img
-                src="/brand_logo.png"
+                src="images/brand_logo.png"
                 alt="MAGICOO STORE"
                 className="h-7 md:h-8 w-auto max-w-[130px] md:max-w-[160px] object-contain transition-all duration-300 brightness-[0.18] contrast-125"
                 onError={(e) => {
@@ -500,7 +493,7 @@ export function TopBar({
                         }`}
                       >
                         <img
-                          src={item.imageUrl || '/brand_logo.png'}
+                          src={item.imageUrl || 'images/brand_logo.png'}
                           alt={loc.name}
                           className="w-10 h-10 rounded-lg object-cover bg-zinc-200 shrink-0"
                         />
@@ -581,7 +574,7 @@ export function TopBar({
                 >
                   <div className="flex items-center justify-between pb-4 border-b border-inherit/40 mb-6">
                     <img
-                      src="/brand_logo.png"
+                      src="images/brand_logo.png"
                       alt="MAGICOO STORE"
                       className="h-6 w-auto object-contain brightness-[0.2]"
                     />
@@ -605,9 +598,6 @@ export function TopBar({
 
                   {/* Navigation Items */}
                   <div className="flex flex-col gap-2 mb-8">
-                    <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1 px-3">
-                      Atelier Navigation
-                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -796,7 +786,7 @@ export function TopBar({
 
                   {/* Atelier Guarantees / Contact */}
                   <div className="mt-auto pt-4 border-t border-inherit/40 text-xs opacity-80 space-y-2">
-                    <p className="font-semibold">SÉRA · MAGICOO STORE</p>
+                    <p className="font-semibold">MAGICOO STORE</p>
                     <p className="text-[11px] leading-relaxed">
                       Curated single-piece luxury mobile accessories & jewelry. Casablanca Atelier.
                     </p>

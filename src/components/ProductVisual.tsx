@@ -69,7 +69,7 @@ function ArchitecturalProductSvg({
           <path d="M46 116 H194" stroke="#27272A" strokeWidth="2.5" />
           <rect x="64" y="34" width="112" height="12" rx="3" fill="#52525B" />
           <text x="120" y="128" textAnchor="middle" fill="#71717A" fontSize="8" letterSpacing="3">
-            SÉRA
+            MAGICOO
           </text>
         </svg>
       )}

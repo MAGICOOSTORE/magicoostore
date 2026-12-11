@@ -127,6 +127,10 @@ test('all language bundles expose complete UI strings and validation errors', ()
     assert.ok(t.promo.discountLabel(20).length > 0);
     assert.ok(t.promo.articlesCount(3).length > 0);
     assert.ok(t.pdp.backToStore(t.store.womenTitle).length > 0);
+    assert.ok(t.documentTitle.includes('MAGICOO'));
+    assert.ok(t.footer.brand.includes('MAGICOO'));
+    assert.ok(!/s[eé]ra|سيرا/i.test(t.documentTitle));
+    assert.ok(!/s[eé]ra|سيرا/i.test(t.footer.brand));
     assert.ok(t.bag.validationErrors.fullName.length > 0);
     assert.ok(t.bag.validationErrors.phone.length > 0);
     assert.ok(t.bag.validationErrors.address.length > 0);

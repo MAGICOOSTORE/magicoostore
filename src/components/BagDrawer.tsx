@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
@@ -15,7 +17,10 @@ import {
   type Language,
 } from '../utils/i18n';
 import {
+  buildWhatsAppOrderMessage,
+  buildWhatsAppOrderUrl,
   computeCartSummary,
+  createLocalOrderRecord,
   formatCurrency,
   validateOrderInput,
 } from '../utils/storeLogic';
@@ -62,8 +67,8 @@ export function BagDrawer({
     Array<keyof CheckoutCustomer>
   >([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+  const [whatsAppUrl, setWhatsAppUrl] = useState<string>('');
 
   const t = getTranslations(lang);
   const summary = computeCartSummary(entries);
@@ -71,10 +76,11 @@ export function BagDrawer({
   useEffect(() => {
     if (entries.length > 0 && confirmedOrder) {
       setConfirmedOrder(null);
+      setWhatsAppUrl('');
     }
   }, [entries.length, confirmedOrder]);
 
-  const handleCheckoutSubmit = async (e: FormEvent) => {
+  const handleCheckoutSubmit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
 
@@ -85,41 +91,19 @@ export function BagDrawer({
     }
 
     setFieldErrorKeys([]);
-    setSubmitting(true);
 
-    try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer,
-          items: entries.map((entry) => ({
-            id: entry.item.id,
-            division: entry.item.division,
-            quantity: entry.quantity,
-          })),
-        }),
-      });
-
-      const payload = (await response.json()) as {
-        order?: OrderRecord;
-        error?: string;
-      };
-
-      if (!response.ok || !payload.order) {
-        throw new Error(payload.error || t.bag.genericOrderError);
-      }
-
-      setConfirmedOrder(payload.order);
-      setCustomer(INITIAL_CUSTOMER);
-      onOrderComplete(payload.order);
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : t.bag.genericOrderError
-      );
-    } finally {
-      setSubmitting(false);
+    const order = createLocalOrderRecord(customer, entries);
+    const localizedNames: Record<string, string> = {};
+    for (const entry of entries) {
+      localizedNames[entry.item.id] = localizeItem(entry.item, lang).name;
     }
+    const message = buildWhatsAppOrderMessage(order, localizedNames);
+    const url = buildWhatsAppOrderUrl(message);
+
+    setConfirmedOrder(order);
+    setWhatsAppUrl(url);
+    setCustomer(INITIAL_CUSTOMER);
+    onOrderComplete(order);
   };
 
   const primaryText = isWomen
@@ -313,10 +297,22 @@ export function BagDrawer({
             </span>
           </div>
 
+          <a
+            href={whatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full h-12 rounded-xl bg-[#1F7A4C] hover:bg-[#18623D] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>{t.bag.sendWhatsappCta}</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+          </a>
+
           <button
             type="button"
             onClick={() => {
               setConfirmedOrder(null);
+              setWhatsAppUrl('');
               onClose();
             }}
             className={`w-full h-12 text-sm font-medium transition-colors cursor-pointer ${
@@ -679,20 +675,18 @@ export function BagDrawer({
 
               <button
                 type="submit"
-                disabled={submitting}
-                className={`w-full h-12 text-sm font-medium active:scale-[0.98] transition-all cursor-pointer ${
+                className={`w-full h-12 text-sm font-medium inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer ${
                   isWomen
-                    ? 'rounded-lg bg-[#4A1C21] text-[#F7F3E9] hover:bg-[#361216] disabled:bg-[#E4DDD0] disabled:text-[#8E7F7B]'
+                    ? 'rounded-lg bg-[#4A1C21] text-[#F7F3E9] hover:bg-[#361216]'
                     : isMen
-                    ? 'rounded-xl bg-[#183630] text-[#F2EDE3] border border-[#E5C690]/35 hover:bg-[#102621] disabled:bg-[#DDD5C7] disabled:text-[#6B7F79]'
+                    ? 'rounded-xl bg-[#183630] text-[#F2EDE3] border border-[#E5C690]/35 hover:bg-[#102621]'
                     : isPochettes
-                    ? 'rounded-xl bg-[#263B4A] text-[#F4EFE4] border border-[#C78A54]/45 hover:bg-[#1D2F3C] disabled:bg-[#DDD4C2] disabled:text-[#6B7E8C]'
-                    : 'rounded-xl bg-zinc-950 text-white hover:bg-zinc-800 disabled:bg-zinc-400'
+                    ? 'rounded-xl bg-[#263B4A] text-[#F4EFE4] border border-[#C78A54]/45 hover:bg-[#1D2F3C]'
+                    : 'rounded-xl bg-zinc-950 text-white hover:bg-zinc-800'
                 }`}
               >
-                {submitting
-                  ? t.bag.confirmingOrder
-                  : t.bag.confirmOrderWithPrice(formatCurrency(summary.total))}
+                <MessageCircle className="w-4 h-4" />
+                <span>{t.bag.confirmOrderWithPrice(formatCurrency(summary.total))}</span>
               </button>
             </form>
           </div>

@@ -308,9 +308,6 @@ export function PromoZone({
                     }`}
                   >
                     <span className="truncate">{localizedSpotlight.category}</span>
-                    <span className="shrink-0 font-mono tabular-nums">
-                      {spotlightItem.sku}
-                    </span>
                   </div>
 
                   <h3
@@ -373,8 +370,8 @@ export function PromoZone({
                   </div>
                 </button>
 
-                {/* 4-Box Atelier Offer Breakdown Strip */}
-                <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+                {/* 3-Box Atelier Offer Breakdown Strip */}
+                <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
                   <div
                     className={`py-1.5 px-1 rounded-lg border ${
                       isCrimson
@@ -470,36 +467,6 @@ export function PromoZone({
                       }`}
                     >
                       {t.promo.leftLabel}
-                    </p>
-                  </div>
-
-                  <div
-                    className={`py-1.5 px-1 rounded-lg border ${
-                      isCrimson
-                        ? 'bg-[#F4EFE2] border-[#4A1C21]/15'
-                        : isForest
-                          ? 'bg-[#EFE9DC] border-[#183630]/15'
-                          : isSlate
-                            ? 'bg-[#EFE7D8] border-[#263B4A]/15'
-                            : 'bg-white border-stone-200/85'
-                    }`}
-                  >
-                    <p className="text-xs font-bold tabular-nums">
-                      {String(safeIndex + 1).padStart(2, '0')}/
-                      {String(items.length).padStart(2, '0')}
-                    </p>
-                    <p
-                      className={`text-[9px] uppercase tracking-wider mt-0.5 ${
-                        isCrimson
-                          ? 'text-[#6E5A58]'
-                          : isForest
-                            ? 'text-[#425B54]'
-                            : isSlate
-                              ? 'text-[#4D606E]'
-                              : 'text-zinc-500'
-                      }`}
-                    >
-                      {t.promo.pieceLabel}
                     </p>
                   </div>
                 </div>

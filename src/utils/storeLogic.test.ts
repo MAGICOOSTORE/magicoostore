@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AccessoryItem, CartEntry } from '../types/store';
 import {
+  buildWhatsAppOrderMessage,
+  buildWhatsAppOrderUrl,
   computeCartSummary,
   computeDiscountPercent,
+  createLocalOrderRecord,
   filterStoreItems,
   formatCurrency,
   getCategoriesForItems,
@@ -191,4 +194,27 @@ test('getMobilePochettes extracts phone pouches and filters by division', () => 
     getMobilePochettes(mixed, 'women').map((item) => item.id),
     ['women-pouch-test']
   );
+});
+
+test('createLocalOrderRecord and WhatsApp URL builder format order details cleanly', () => {
+  const order = createLocalOrderRecord(
+    {
+      fullName: 'Yassine Bennani',
+      phone: '+212 661 987654',
+      address: '18 Rue Al Fourat',
+      city: 'Casablanca',
+    },
+    [{ item: sampleMenItems[1], quantity: 2 }],
+    'MG-2026'
+  );
+  assert.equal(order.orderNumber, 'MG-2026');
+  assert.equal(order.total, 4200);
+  const message = buildWhatsAppOrderMessage(order);
+  assert.ok(message.includes('MG-2026'));
+  assert.ok(message.includes('Architectural Titanium Frames'));
+  assert.ok(message.includes('Yassine Bennani'));
+  assert.ok(message.includes('4,200 MAD'));
+  const url = buildWhatsAppOrderUrl(message, '+212 600 112233');
+  assert.ok(url.startsWith('https://wa.me/212600112233?text='));
+  assert.ok(decodeURIComponent(url).includes('MG-2026'));
 });

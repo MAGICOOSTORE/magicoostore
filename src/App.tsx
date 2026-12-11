@@ -14,6 +14,7 @@ import type {
   StoreCollection,
   StoreOverview,
 } from './types/store';
+import { ALL_CATALOG_ITEMS, getStoreOverview } from './data/catalog';
 import {
   getDirection,
   getTranslations,
@@ -30,7 +31,9 @@ function getInitialLanguage(): Language {
   const fromUrl = parseLanguageFromSearch(window.location.search);
   if (fromUrl) return fromUrl;
   try {
-    const stored = window.localStorage.getItem('sera_lang');
+    const stored =
+      window.localStorage.getItem('magicoo_lang') ??
+      window.localStorage.getItem('sera_lang');
     if (isValidLanguage(stored)) return stored;
   } catch {
     // Ignore storage access restrictions
@@ -44,7 +47,7 @@ export default function App() {
     const fromUrl = parseStoreFromSearch(window.location.search);
     return fromUrl ?? 'gateway';
   });
-  const [overview, setOverview] = useState<StoreOverview | null>(null);
+  const [overview] = useState<StoreOverview>(() => getStoreOverview());
   const [inspectedItem, setInspectedItem] = useState<AccessoryItem | null>(null);
   const [bagOpen, setBagOpen] = useState(
     () => new URLSearchParams(window.location.search).get('page') === 'bag'
@@ -52,10 +55,21 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(
     () => new URLSearchParams(window.location.search).get('page') === 'privileges'
   );
-  const [unreadNotifications, setUnreadNotifications] = useState(3);
+  const [unreadNotifications, setUnreadNotifications] = useState(() => {
+    try {
+      if (window.localStorage.getItem('magicoo_notifications_read') === 'true') {
+        return 0;
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return 3;
+  });
   const [cart, setCart] = useState<CartEntry[]>(() => {
     try {
-      const stored = window.localStorage.getItem('sera_cart');
+      const stored =
+        window.localStorage.getItem('magicoo_cart') ??
+        window.localStorage.getItem('sera_cart');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
@@ -74,7 +88,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [promoOnly, setPromoOnly] = useState(false);
-  const [allItems, setAllItems] = useState<AccessoryItem[]>([]);
+  const allItems = ALL_CATALOG_ITEMS;
 
   const t = getTranslations(lang);
   const dir = getDirection(lang);
@@ -84,7 +98,7 @@ export default function App() {
     document.documentElement.dir = dir;
     document.title = t.documentTitle;
     try {
-      window.localStorage.setItem('sera_lang', lang);
+      window.localStorage.setItem('magicoo_lang', lang);
     } catch {
       // Ignore storage access restrictions
     }
@@ -92,40 +106,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('sera_cart', JSON.stringify(cart));
+      window.localStorage.setItem('magicoo_cart', JSON.stringify(cart));
     } catch {
       // Ignore storage access restrictions
     }
   }, [cart]);
-
-  const loadOverview = async () => {
-    try {
-      const [ovRes, menRes, womenRes, pochettesRes] = await Promise.all([
-        fetch('/api/stores/overview'),
-        fetch('/api/men/accessories'),
-        fetch('/api/women/articles'),
-        fetch('/api/pochettes'),
-      ]);
-      if (ovRes.ok) {
-        const data = (await ovRes.json()) as StoreOverview;
-        setOverview(data);
-      }
-      const menData = menRes.ok ? await menRes.json() : { items: [] };
-      const womenData = womenRes.ok ? await womenRes.json() : { items: [] };
-      const pochettesData = pochettesRes.ok ? await pochettesRes.json() : { items: [] };
-      setAllItems([
-        ...(menData.items || []),
-        ...(womenData.items || []),
-        ...(pochettesData.items || []),
-      ]);
-    } catch {
-      // Gateway retains safe static fallback metadata if offline
-    }
-  };
-
-  useEffect(() => {
-    void loadOverview();
-  }, [refreshToken]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -187,6 +172,12 @@ export default function App() {
   };
 
   const openNotificationsPage = () => {
+    setUnreadNotifications(0);
+    try {
+      window.localStorage.setItem('magicoo_notifications_read', 'true');
+    } catch {
+      // Ignore storage access restrictions
+    }
     if (notificationsOpen) {
       closeSubPage();
       return;
@@ -261,6 +252,7 @@ export default function App() {
   const handleOrderComplete = (_order: OrderRecord) => {
     setCart([]);
     try {
+      window.localStorage.removeItem('magicoo_cart');
       window.localStorage.removeItem('sera_cart');
     } catch {
       // Ignore storage access restrictions
@@ -343,21 +335,14 @@ export default function App() {
         }}
         categories={[
           'All',
-          'Timepieces',
-          'Jewelry',
-          'Leather',
           'Eyewear',
-          'Wristwear',
-          'Rings',
-          'Phone Pouches',
-          'Silk',
         ]}
         onInspectItem={openProductPage}
         liveSearchItems={allItems}
         promoOnly={promoOnly}
         onTogglePromoOnly={() => setPromoOnly(!promoOnly)}
-        menCount={overview?.men.itemCount ?? 8}
-        womenCount={overview?.women.itemCount ?? 8}
+        menCount={overview?.men.itemCount ?? 18}
+        womenCount={overview?.women.itemCount ?? 0}
         pochettesCount={overview?.pochettes?.itemCount ?? 0}
       />
 

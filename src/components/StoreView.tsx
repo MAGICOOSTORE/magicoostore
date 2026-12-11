@@ -3,6 +3,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Layers, LayoutGrid, RefreshCw, Search, X } from 'lucide-react';
 import type { AccessoryItem, StoreCollection } from '../types/store';
 import {
+  getAllMenAccessories,
+  getAllPochettes,
+  getAllWomenArticles,
+} from '../data/catalog';
+import {
   getTranslations,
   localizeItem,
   translateCategory,
@@ -46,9 +51,17 @@ export function StoreView({
   onSelectCategory: externalOnSelectCategory,
   promoOnly = false,
 }: StoreViewProps) {
-  const [items, setItems] = useState<AccessoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const items = useMemo(
+    () =>
+      division === 'men'
+        ? getAllMenAccessories()
+        : division === 'women'
+          ? getAllWomenArticles()
+          : getAllPochettes(),
+    [division, refreshToken]
+  );
+  const loading = false;
+  const error: string | null = null;
   const [internalCategory, setInternalCategory] = useState('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [internalSearchQuery, setInternalSearchQuery] = useState('');
@@ -68,43 +81,22 @@ export function StoreView({
 
   const t = getTranslations(lang);
   const isPochettes = division === 'pochettes';
-  const endpoint =
-    division === 'men'
-      ? '/api/men/accessories'
-      : division === 'women'
-        ? '/api/women/articles'
-        : '/api/pochettes';
 
   useEffect(() => {
     setSelectedCategory('All');
     setSearchQuery('');
   }, [division]);
 
-  const loadCatalog = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(endpoint);
-      if (!response.ok) {
-        throw new Error('LOAD_ERROR');
-      }
-      const data = (await response.json()) as { items: AccessoryItem[] };
-      setItems(data.items);
-    } catch {
-      setError(t.store.loadError);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadCatalog();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint, refreshToken]);
+  const loadCatalog = () => {};
 
   const categories = useMemo(
-    () => (isPochettes ? ['All'] : getCategoriesForItems(items)),
-    [items, isPochettes]
+    () =>
+      isPochettes
+        ? ['All']
+        : getCategoriesForItems(items).filter(
+            (cat) => !(division === 'men' && cat === 'Phone Pouches')
+          ),
+    [items, isPochettes, division]
   );
   const promoItems = useMemo(() => getPromotionalItems(items), [items]);
 
@@ -485,7 +477,7 @@ export function StoreView({
             className="relative h-24 sm:h-36 md:h-44 w-full rounded-lg overflow-hidden border border-[#4A1C21]/20 mb-5 bg-[#4A1C21]"
           >
             <img
-              src="/src/assets/images/women_atelier_banner_1796685671031.jpg"
+              src="images/women_atelier_banner_1796685671031.jpg"
               alt={t.store.womenBannerTitle}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"

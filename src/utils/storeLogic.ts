@@ -2,6 +2,7 @@ import type {
   AccessoryItem,
   CartEntry,
   CheckoutCustomer,
+  OrderRecord,
   StoreCollection,
   StoreDivision,
   ValidationResult,
@@ -9,6 +10,7 @@ import type {
 
 export const FREE_SHIPPING_THRESHOLD = 0;
 export const STANDARD_SHIPPING_FEE = 0;
+export const WHATSAPP_ORDER_PHONE = '212600000000';
 
 export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat('en-US', {
@@ -169,6 +171,71 @@ export function validateOrderInput(customer: CheckoutCustomer): ValidationResult
     valid: Object.keys(errors).length === 0,
     errors,
   };
+}
+
+export function createLocalOrderRecord(
+  customer: CheckoutCustomer,
+  entries: CartEntry[],
+  orderNumber: string = `MG-${Math.floor(1000 + Math.random() * 9000)}`
+): OrderRecord {
+  const summary = computeCartSummary(entries);
+  return {
+    orderNumber,
+    createdAt: new Date().toISOString(),
+    customer: {
+      fullName: customer.fullName.trim(),
+      phone: customer.phone.trim(),
+      address: customer.address.trim(),
+      city: customer.city.trim(),
+    },
+    items: entries.map(({ item, quantity }) => ({
+      id: item.id,
+      sku: item.sku,
+      name: item.name,
+      division: item.division,
+      databaseSource: item.databaseSource,
+      unitPrice: item.price,
+      quantity,
+    })),
+    subtotal: summary.subtotal,
+    shippingFee: summary.shippingFee,
+    total: summary.total,
+    status: 'Confirmed — Preparing Single-Piece Dispatch',
+  };
+}
+
+export function buildWhatsAppOrderMessage(
+  order: OrderRecord,
+  localizedNames?: Record<string, string>
+): string {
+  const lines: string[] = [
+    `MAGICOO STORE — Order #${order.orderNumber}`,
+    '',
+    'Items:',
+    ...order.items.map((item) => {
+      const displayName = localizedNames?.[item.id] ?? item.name;
+      return `• ${displayName} (${item.sku}) × ${item.quantity} — ${formatCurrency(
+        item.unitPrice * item.quantity
+      )}`;
+    }),
+    '',
+    `Delivery: Free (Cash on Delivery)`,
+    `Total: ${formatCurrency(order.total)}`,
+    '',
+    'Customer Details:',
+    `Name: ${order.customer.fullName}`,
+    `Phone: ${order.customer.phone}`,
+    `Address: ${order.customer.address}, ${order.customer.city}`,
+  ];
+  return lines.join('\n');
+}
+
+export function buildWhatsAppOrderUrl(
+  message: string,
+  phoneNumber: string = WHATSAPP_ORDER_PHONE
+): string {
+  const cleanDigits = phoneNumber.replace(/\D/g, '');
+  return `https://wa.me/${cleanDigits}?text=${encodeURIComponent(message)}`;
 }
 
 export function parseStoreFromSearch(search: string): StoreCollection | null {
