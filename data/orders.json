@@ -1,0 +1,127 @@
+[
+  {
+    "orderNumber": "SR-1045",
+    "createdAt": "2026-12-10T02:34:22.021Z",
+    "customer": {
+      "fullName": "Sara Idrissi",
+      "phone": "+212 662 112233",
+      "address": "77 Boulevard Zerktouni",
+      "city": "Casablanca"
+    },
+    "items": [
+      {
+        "id": "pochette-iphone17-silicone-01",
+        "sku": "SRA-PC-301",
+        "name": "iPhone 17 Pro & Pro Max Silicone Case",
+        "division": "pochettes",
+        "databaseSource": "pochettes_single",
+        "unitPrice": 35,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 35,
+    "shippingFee": 0,
+    "total": 35,
+    "status": "Confirmed — Preparing Single-Piece Dispatch"
+  },
+  {
+    "orderNumber": "SR-1044",
+    "createdAt": "2026-12-10T02:14:48.404Z",
+    "customer": {
+      "fullName": "Yassine Bennani",
+      "phone": "+212 661 987654",
+      "address": "18 Rue Al Fourat, Maârif",
+      "city": "Casablanca"
+    },
+    "items": [
+      {
+        "id": "men-eyewear-01",
+        "sku": "SRA-EY-101",
+        "name": "Kuro Minimalist Aviator Sunglasses",
+        "division": "men",
+        "databaseSource": "men_accessories_single",
+        "unitPrice": 160,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 160,
+    "shippingFee": 150,
+    "total": 310,
+    "status": "Confirmed — Preparing Single-Piece Dispatch"
+  },
+  {
+    "orderNumber": "SR-1043",
+    "createdAt": "2026-12-10T00:43:55.649Z",
+    "customer": {
+      "fullName": "Nadia Mansouri",
+      "phone": "+212 600 123456",
+      "address": "42 Boulevard d'Anfa",
+      "city": "Casablanca"
+    },
+    "items": [
+      {
+        "id": "pochette-iphone17-silicone-01",
+        "sku": "SRA-PC-301",
+        "name": "iPhone 17 Pro & Pro Max Silicone Case",
+        "division": "pochettes",
+        "databaseSource": "pochettes_single",
+        "unitPrice": 35,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 35,
+    "shippingFee": 150,
+    "total": 185,
+    "status": "Confirmed — Preparing Single-Piece Dispatch"
+  },
+  {
+    "orderNumber": "SR-1042",
+    "createdAt": "2026-12-10T00:41:37.286Z",
+    "customer": {
+      "fullName": "Karim Benali",
+      "phone": "+212612345678",
+      "address": "42 Avenue Hassan II",
+      "city": "Casablanca"
+    },
+    "items": [
+      {
+        "id": "pochette-iphone17-silicone-01",
+        "sku": "SRA-PC-301",
+        "name": "iPhone 17 Pro & Pro Max Silicone Case",
+        "division": "pochettes",
+        "databaseSource": "pochettes_single",
+        "unitPrice": 35,
+        "quantity": 1
+      }
+    ],
+    "subtotal": 35,
+    "shippingFee": 150,
+    "total": 185,
+    "status": "Confirmed — Preparing Single-Piece Dispatch"
+  },
+  {
+    "orderNumber": "SR-1041",
+    "createdAt": "2026-12-06T21:41:36.274Z",
+    "customer": {
+      "fullName": "Nadia Mansouri",
+      "phone": "+212 611 223 344",
+      "address": "42 Rue Royal",
+      "city": "Casablanca"
+    },
+    "items": [
+      {
+        "id": "women-pearl-01",
+        "sku": "SRA-WM-201",
+        "name": "Baroque Pearl Vermeil Hoops",
+        "division": "women",
+        "databaseSource": "women_articles_single",
+        "unitPrice": 185,
+        "quantity": 2
+      }
+    ],
+    "subtotal": 370,
+    "shippingFee": 0,
+    "total": 370,
+    "status": "Confirmed — Preparing Single-Piece Dispatch"
+  }
+]

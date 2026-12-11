@@ -1,0 +1,194 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { AccessoryItem, CartEntry } from '../types/store';
+import {
+  computeCartSummary,
+  computeDiscountPercent,
+  filterStoreItems,
+  formatCurrency,
+  getCategoriesForItems,
+  getMobilePochettes,
+  getPromotionalItems,
+  isPromotionalItem,
+  nextCardIndex,
+  parseStoreFromSearch,
+  validateOrderInput,
+} from './storeLogic';
+
+const sampleMenItems: AccessoryItem[] = [
+  {
+    id: 'men-1',
+    sku: 'MN-001',
+    division: 'men',
+    databaseSource: 'men_accessories_single',
+    name: 'Obsidian Chronograph 40mm',
+    category: 'Timepieces',
+    price: 2950,
+    originalPrice: 3600,
+    material: '316L Stainless Steel',
+    finish: 'Matte Black PVD',
+    stock: 1,
+    editionLabel: 'Single Piece',
+    dimensions: '40mm case · 9.5mm thin',
+    description: 'Minimalist obsidian dial chronograph.',
+  },
+  {
+    id: 'men-2',
+    sku: 'MN-002',
+    division: 'men',
+    databaseSource: 'men_accessories_single',
+    name: 'Architectural Titanium Frames',
+    category: 'Eyewear',
+    price: 2100,
+    material: 'Japanese Titanium & Acetate',
+    finish: 'Brushed Gunmetal',
+    stock: 1,
+    editionLabel: 'Single Piece',
+    dimensions: '51-20-145mm',
+    description: 'Polarized charcoal lenses in titanium rims.',
+  },
+];
+
+test('getCategoriesForItems returns All followed by unique categories', () => {
+  assert.deepEqual(getCategoriesForItems(sampleMenItems), [
+    'All',
+    'Timepieces',
+    'Eyewear',
+  ]);
+});
+
+test('filterStoreItems filters by category and search query', () => {
+  assert.equal(filterStoreItems(sampleMenItems, 'All', '').length, 2);
+  assert.equal(filterStoreItems(sampleMenItems, 'Eyewear', '').length, 1);
+  assert.equal(filterStoreItems(sampleMenItems, 'All', 'chronograph')[0].id, 'men-1');
+  assert.equal(filterStoreItems(sampleMenItems, 'Eyewear', 'chronograph').length, 0);
+});
+
+test('promotional helpers detect discounted articles and calculate percentage', () => {
+  assert.equal(isPromotionalItem(sampleMenItems[0]), true);
+  assert.equal(isPromotionalItem(sampleMenItems[1]), false);
+  assert.deepEqual(
+    getPromotionalItems(sampleMenItems).map((item) => item.id),
+    ['men-1']
+  );
+  assert.equal(computeDiscountPercent(1850, 2300), 20);
+  assert.equal(computeDiscountPercent(1850, 1850), 0);
+  assert.equal(computeDiscountPercent(1850, undefined), 0);
+});
+
+test('nextCardIndex wraps cleanly in both directions', () => {
+  assert.equal(nextCardIndex(0, 6, 'next'), 1);
+  assert.equal(nextCardIndex(5, 6, 'next'), 0);
+  assert.equal(nextCardIndex(0, 6, 'prev'), 5);
+  assert.equal(nextCardIndex(0, 0, 'next'), 0);
+});
+
+test('formatCurrency formats prices in MAD dirham', () => {
+  assert.equal(formatCurrency(35), '35 MAD');
+  assert.equal(formatCurrency(1850), '1,850 MAD');
+  assert.equal(formatCurrency(780), '780 MAD');
+});
+
+test('computeCartSummary calculates totals for 35 MAD pochette item with free delivery', () => {
+  const pochetteOrder: CartEntry[] = [
+    {
+      item: {
+        ...sampleMenItems[0],
+        id: 'pochette-iphone17-silicone-01',
+        division: 'pochettes',
+        databaseSource: 'pochettes_single',
+        price: 35,
+      },
+      quantity: 2,
+    },
+  ];
+  const summary = computeCartSummary(pochetteOrder);
+  assert.equal(summary.subtotal, 70);
+  assert.equal(summary.shippingFee, 0);
+  assert.equal(summary.total, 70);
+  assert.equal(summary.amountUntilFreeShipping, 0);
+});
+
+test('computeCartSummary provides free delivery regardless of order total in MAD', () => {
+  const smallOrder: CartEntry[] = [
+    { item: { ...sampleMenItems[0], price: 160 }, quantity: 1 },
+  ];
+  const small = computeCartSummary(smallOrder);
+  assert.equal(small.subtotal, 160);
+  assert.equal(small.shippingFee, 0);
+  assert.equal(small.total, 160);
+  assert.equal(small.amountUntilFreeShipping, 0);
+
+  const largeOrder: CartEntry[] = [
+    { item: { ...sampleMenItems[0], price: 2950 }, quantity: 1 },
+  ];
+  const large = computeCartSummary(largeOrder);
+  assert.equal(large.subtotal, 2950);
+  assert.equal(large.shippingFee, 0);
+  assert.equal(large.total, 2950);
+  assert.equal(large.amountUntilFreeShipping, 0);
+});
+
+test('validateOrderInput rejects empty or incomplete customer forms', () => {
+  const bad = validateOrderInput({
+    fullName: 'A',
+    phone: '123',
+    address: 'St',
+    city: '',
+  });
+  assert.equal(bad.valid, false);
+  assert.ok(bad.errors.fullName);
+  assert.ok(bad.errors.phone);
+  assert.ok(bad.errors.address);
+  assert.ok(bad.errors.city);
+
+  const good = validateOrderInput({
+    fullName: 'Karim Benali',
+    phone: '+212 612 345 678',
+    address: '42 Avenue Hassan II',
+    city: 'Casablanca',
+  });
+  assert.equal(good.valid, true);
+  assert.deepEqual(good.errors, {});
+});
+
+test('parseStoreFromSearch detects store query parameter and autostart', () => {
+  assert.equal(parseStoreFromSearch('?store=men'), 'men');
+  assert.equal(parseStoreFromSearch('?store=women'), 'women');
+  assert.equal(parseStoreFromSearch('?store=pochettes'), 'pochettes');
+  assert.equal(parseStoreFromSearch('?autostart=1'), 'men');
+  assert.equal(parseStoreFromSearch(''), null);
+});
+
+test('getMobilePochettes extracts phone pouches and filters by division', () => {
+  const mixed: AccessoryItem[] = [
+    ...sampleMenItems,
+    {
+      ...sampleMenItems[0],
+      id: 'men-pouch-test',
+      division: 'men',
+      category: 'Phone Pouches',
+      name: 'Matte Calfskin Phone Pouch',
+    },
+    {
+      ...sampleMenItems[0],
+      id: 'women-pouch-test',
+      division: 'women',
+      databaseSource: 'women_articles_single',
+      category: 'Phone Pouches',
+      name: 'Ivory Calfskin Phone Pouch',
+    },
+  ];
+  assert.deepEqual(
+    getMobilePochettes(mixed, 'all').map((item) => item.id),
+    ['men-pouch-test', 'women-pouch-test']
+  );
+  assert.deepEqual(
+    getMobilePochettes(mixed, 'men').map((item) => item.id),
+    ['men-pouch-test']
+  );
+  assert.deepEqual(
+    getMobilePochettes(mixed, 'women').map((item) => item.id),
+    ['women-pouch-test']
+  );
+});

@@ -1,0 +1,184 @@
+import type {
+  AccessoryItem,
+  CartEntry,
+  CheckoutCustomer,
+  StoreCollection,
+  StoreDivision,
+  ValidationResult,
+} from '../types/store';
+
+export const FREE_SHIPPING_THRESHOLD = 0;
+export const STANDARD_SHIPPING_FEE = 0;
+
+export function formatCurrency(amount: number): string {
+  const formatted = new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount));
+  return `${formatted} MAD`;
+}
+
+export function getCategoriesForItems(items: AccessoryItem[]): string[] {
+  const unique = new Set<string>();
+  for (const item of items) {
+    if (item.category.trim().length > 0) {
+      unique.add(item.category);
+    }
+  }
+  return ['All', ...Array.from(unique)];
+}
+
+export function filterStoreItems(
+  items: AccessoryItem[],
+  category: string,
+  searchQuery: string
+): AccessoryItem[] {
+  const normalizedCategory = category.trim().toLowerCase();
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  return items.filter((item) => {
+    const matchesCategory =
+      !normalizedCategory ||
+      normalizedCategory === 'all' ||
+      item.category.toLowerCase() === normalizedCategory;
+
+    if (!matchesCategory) {
+      return false;
+    }
+
+    if (!normalizedQuery) {
+      return true;
+    }
+
+    const haystack = [
+      item.name,
+      item.category,
+      item.material,
+      item.finish,
+      item.sku,
+      item.description,
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return haystack.includes(normalizedQuery);
+  });
+}
+
+export function isPromotionalItem(item: AccessoryItem): boolean {
+  return (
+    typeof item.originalPrice === 'number' &&
+    Number.isFinite(item.originalPrice) &&
+    item.originalPrice > item.price
+  );
+}
+
+export function getPromotionalItems(items: AccessoryItem[]): AccessoryItem[] {
+  return items.filter(isPromotionalItem);
+}
+
+export function getMobilePochettes(
+  items: AccessoryItem[],
+  divisionFilter: 'all' | StoreDivision = 'all'
+): AccessoryItem[] {
+  return items.filter((item) => {
+    const isPochette = item.category.trim().toLowerCase() === 'phone pouches';
+    if (!isPochette) return false;
+    if (divisionFilter === 'all') return true;
+    return item.division === divisionFilter;
+  });
+}
+
+export function computeDiscountPercent(price: number, originalPrice?: number): number {
+  if (!originalPrice || originalPrice <= price || originalPrice <= 0) {
+    return 0;
+  }
+  return Math.round(((originalPrice - price) / originalPrice) * 100);
+}
+
+export function nextCardIndex(
+  currentIndex: number,
+  totalItems: number,
+  direction: 'next' | 'prev'
+): number {
+  if (totalItems <= 0) {
+    return 0;
+  }
+  const safeCurrent = ((currentIndex % totalItems) + totalItems) % totalItems;
+  if (direction === 'next') {
+    return (safeCurrent + 1) % totalItems;
+  }
+  return (safeCurrent - 1 + totalItems) % totalItems;
+}
+
+export function computeCartSummary(
+  entries: CartEntry[],
+  freeThreshold: number = FREE_SHIPPING_THRESHOLD
+): {
+  totalQuantity: number;
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+  amountUntilFreeShipping: number;
+} {
+  let totalQuantity = 0;
+  let subtotal = 0;
+
+  for (const entry of entries) {
+    const qty = Math.max(0, Math.floor(entry.quantity));
+    if (qty === 0) continue;
+    totalQuantity += qty;
+    subtotal += entry.item.price * qty;
+  }
+
+  const shippingFee =
+    subtotal === 0 || subtotal >= freeThreshold ? 0 : STANDARD_SHIPPING_FEE;
+  const total = subtotal + shippingFee;
+  const amountUntilFreeShipping =
+    subtotal === 0 ? freeThreshold : Math.max(0, freeThreshold - subtotal);
+
+  return {
+    totalQuantity,
+    subtotal,
+    shippingFee,
+    total,
+    amountUntilFreeShipping,
+  };
+}
+
+export function validateOrderInput(customer: CheckoutCustomer): ValidationResult {
+  const errors: Partial<Record<keyof CheckoutCustomer, string>> = {};
+
+  if (customer.fullName.trim().length < 2) {
+    errors.fullName = 'Please enter your full name.';
+  }
+
+  const digits = customer.phone.replace(/\D/g, '');
+  if (digits.length < 7) {
+    errors.phone = 'Please enter a valid contact phone number.';
+  }
+
+  if (customer.address.trim().length < 5) {
+    errors.address = 'Please enter your street delivery address.';
+  }
+
+  if (customer.city.trim().length < 2) {
+    errors.city = 'Please enter your city.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export function parseStoreFromSearch(search: string): StoreCollection | null {
+  const params = new URLSearchParams(search);
+  const storeParam = params.get('store');
+  if (storeParam === 'men' || storeParam === 'women' || storeParam === 'pochettes') {
+    return storeParam;
+  }
+  if (params.get('autostart') === '1') {
+    return 'men';
+  }
+  return null;
+}
