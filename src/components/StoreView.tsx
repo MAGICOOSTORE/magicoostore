@@ -3,19 +3,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Layers, LayoutGrid, RefreshCw, Search, X } from 'lucide-react';
 import type { AccessoryItem, StoreCollection } from '../types/store';
 import {
-  getAllMenAccessories,
-  getAllPochettes,
-  getAllWomenArticles,
-} from '../data/catalog';
-import {
   getTranslations,
   localizeItem,
   translateCategory,
   type Language,
 } from '../utils/i18n';
 import {
+  formatSubCategoryLabel,
   getCategoriesForItems,
   getPromotionalItems,
+  getSubCategoriesForItems,
 } from '../utils/storeLogic';
 import { CardDeckBrowser } from './CardDeckBrowser';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -24,8 +21,11 @@ import { PromoZone } from './PromoZone';
 
 interface StoreViewProps {
   division: StoreCollection;
+  allItems: AccessoryItem[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   lang: Language;
-  refreshToken: number;
   onChangeLanguage: (lang: Language) => void;
   onSwitchDivision: (division: StoreCollection) => void;
   onInspectItem: (item: AccessoryItem) => void;
@@ -34,13 +34,18 @@ interface StoreViewProps {
   onSearchChange?: (q: string) => void;
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
+  selectedSubCategory?: string;
+  onSelectSubCategory?: (subCategory: string) => void;
   promoOnly?: boolean;
 }
 
 export function StoreView({
   division,
+  allItems,
+  loading,
+  error,
+  onRetry,
   lang,
-  refreshToken,
   onChangeLanguage,
   onSwitchDivision,
   onInspectItem,
@@ -49,20 +54,16 @@ export function StoreView({
   onSearchChange: externalOnSearchChange,
   selectedCategory: externalSelectedCategory,
   onSelectCategory: externalOnSelectCategory,
+  selectedSubCategory: externalSelectedSubCategory,
+  onSelectSubCategory: externalOnSelectSubCategory,
   promoOnly = false,
 }: StoreViewProps) {
   const items = useMemo(
-    () =>
-      division === 'men'
-        ? getAllMenAccessories()
-        : division === 'women'
-          ? getAllWomenArticles()
-          : getAllPochettes(),
-    [division, refreshToken]
+    () => allItems.filter((item) => item.division === division),
+    [allItems, division]
   );
-  const loading = false;
-  const error: string | null = null;
   const [internalCategory, setInternalCategory] = useState('All');
+  const [internalSubCategory, setInternalSubCategory] = useState('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [internalSearchQuery, setInternalSearchQuery] = useState('');
   const [browseMode, setBrowseMode] = useState<'deck' | 'grid'>('grid');
@@ -71,6 +72,12 @@ export function StoreView({
   const setSelectedCategory = (cat: string) => {
     setInternalCategory(cat);
     externalOnSelectCategory?.(cat);
+  };
+
+  const selectedSubCategory = externalSelectedSubCategory ?? internalSubCategory;
+  const setSelectedSubCategory = (subCat: string) => {
+    setInternalSubCategory(subCat);
+    externalOnSelectSubCategory?.(subCat);
   };
 
   const searchQuery = externalSearchQuery ?? internalSearchQuery;
@@ -82,13 +89,6 @@ export function StoreView({
   const t = getTranslations(lang);
   const isPochettes = division === 'pochettes';
 
-  useEffect(() => {
-    setSelectedCategory('All');
-    setSearchQuery('');
-  }, [division]);
-
-  const loadCatalog = () => {};
-
   const categories = useMemo(
     () =>
       isPochettes
@@ -98,10 +98,48 @@ export function StoreView({
           ),
     [items, isPochettes, division]
   );
+
+  const subCategories = useMemo(
+    () => getSubCategoriesForItems(items, selectedCategory),
+    [items, selectedCategory]
+  );
+
+  const showSubCategoryStrip =
+    !loading &&
+    !error &&
+    subCategories.length > 1 &&
+    (selectedCategory.trim().toLowerCase() !== 'all' || categories.length <= 2);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'All' &&
+      !loading &&
+      !categories.some(
+        (cat) => cat.trim().toLowerCase() === selectedCategory.trim().toLowerCase()
+      )
+    ) {
+      setSelectedCategory('All');
+    }
+  }, [division, categories, selectedCategory, loading]);
+
+  useEffect(() => {
+    if (
+      selectedSubCategory !== 'All' &&
+      !loading &&
+      !subCategories.some(
+        (sub) => sub.trim().toLowerCase() === selectedSubCategory.trim().toLowerCase()
+      )
+    ) {
+      setSelectedSubCategory('All');
+    }
+  }, [division, selectedCategory, subCategories, selectedSubCategory, loading]);
+
+  const loadCatalog = onRetry;
   const promoItems = useMemo(() => getPromotionalItems(items), [items]);
 
   const filteredItems = useMemo(() => {
     const normalizedCat = selectedCategory.trim().toLowerCase();
+    const normalizedSub = selectedSubCategory.trim().toLowerCase();
     const q = searchQuery.trim().toLowerCase();
 
     return items.filter((item) => {
@@ -112,14 +150,22 @@ export function StoreView({
         isPochettes ||
         !normalizedCat ||
         normalizedCat === 'all' ||
-        item.category.toLowerCase() === normalizedCat;
+        item.category.trim().toLowerCase() === normalizedCat;
       if (!matchesCat) return false;
+
+      const matchesSub =
+        !normalizedSub ||
+        normalizedSub === 'all' ||
+        (item.subCategory ?? '').trim().toLowerCase() === normalizedSub;
+      if (!matchesSub) return false;
+
       if (!q) return true;
 
       const localized = localizeItem(item, lang);
       const haystack = [
         item.name,
         item.category,
+        item.subCategory ?? '',
         item.material,
         item.finish,
         item.sku,
@@ -134,7 +180,7 @@ export function StoreView({
 
       return haystack.includes(q);
     });
-  }, [items, selectedCategory, searchQuery, lang, isPochettes, promoOnly]);
+  }, [items, selectedCategory, selectedSubCategory, searchQuery, lang, isPochettes, promoOnly]);
 
   const storeTitle =
     division === 'men'
@@ -414,17 +460,22 @@ export function StoreView({
           <div
             role="tablist"
             aria-label={t.store.categoryFilterAria}
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
+            aria-hidden="true"
+            className="hidden items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
           >
             {categories.map((cat) => {
-              const active = selectedCategory === cat;
+              const active =
+                selectedCategory.trim().toLowerCase() === cat.trim().toLowerCase();
               return (
                 <button
                   key={cat}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setSelectedCategory(cat)}
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setSelectedSubCategory('All');
+                  }}
                   className={`relative min-h-[40px] px-3.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isCrimson
                       ? `rounded-md ltr:tracking-wide ${
@@ -464,6 +515,75 @@ export function StoreView({
             })}
           </div>
         )}
+
+        {/* Sub-category Filter Strip (e.g., Glasses, Rings, Chains inside FEMMES) */}
+        {showSubCategoryStrip && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span
+              className={`text-[11px] font-semibold uppercase tracking-wider shrink-0 ${
+                isCrimson
+                  ? 'text-[#6E5A58]'
+                  : isForest
+                    ? 'text-[#425B54]'
+                    : isSlate
+                      ? 'text-[#4D606E]'
+                      : 'text-zinc-500'
+              }`}
+            >
+              {t.store.subCategoryLabel}:
+            </span>
+            <div
+              role="tablist"
+              aria-label={t.store.subCategoryFilterAria}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {subCategories.map((subCat) => {
+                const active =
+                  selectedSubCategory.trim().toLowerCase() === subCat.trim().toLowerCase();
+                const displayLabel =
+                  subCat.toLowerCase() === 'all'
+                    ? translateCategory('All', lang)
+                    : formatSubCategoryLabel(subCat);
+                return (
+                  <button
+                    key={subCat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedSubCategory(subCat)}
+                    className={`min-h-[34px] px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      isCrimson
+                        ? `rounded-md ${
+                            active
+                              ? 'bg-[#4A1C21]/14 border border-[#4A1C21] text-[#261114] font-semibold'
+                              : 'bg-[#FBF9F3]/80 border border-[#4A1C21]/15 text-[#5E4948] hover:text-[#4A1C21] hover:border-[#4A1C21]/40'
+                          }`
+                        : isForest
+                          ? `rounded-lg ${
+                              active
+                                ? 'bg-[#183630]/14 border border-[#183630] text-[#112622] font-semibold'
+                                : 'bg-[#FAF8F4]/80 border border-[#183630]/15 text-[#3B524C] hover:text-[#183630] hover:border-[#183630]/40'
+                            }`
+                          : isSlate
+                            ? `rounded-lg ${
+                                active
+                                  ? 'bg-[#263B4A]/14 border border-[#263B4A] text-[#1B2B36] font-semibold'
+                                  : 'bg-[#FAF7F0]/80 border border-[#263B4A]/15 text-[#3B5160] hover:text-[#263B4A]'
+                              }`
+                            : `rounded-lg ${
+                                active
+                                  ? 'bg-zinc-900/10 border border-zinc-900 text-zinc-950 font-semibold'
+                                  : 'bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-950'
+                              }`
+                    }`}
+                  >
+                    {displayLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Content Area */}
@@ -476,12 +596,6 @@ export function StoreView({
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="relative h-24 sm:h-36 md:h-44 w-full rounded-lg overflow-hidden border border-[#4A1C21]/20 mb-5 bg-[#4A1C21]"
           >
-            <img
-              src="images/women_atelier_banner_1796685671031.jpg"
-              alt={t.store.womenBannerTitle}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center"
-            />
             <div
               aria-hidden="true"
               className="absolute inset-0 bg-gradient-to-t from-[#361216]/90 via-[#4A1C21]/38 to-transparent"
@@ -637,6 +751,7 @@ export function StoreView({
                 type="button"
                 onClick={() => {
                   setSelectedCategory('All');
+                  setSelectedSubCategory('All');
                   setSearchQuery('');
                 }}
                 className={`mt-4 min-h-[44px] px-4 py-2 text-xs font-medium transition-colors cursor-pointer ${

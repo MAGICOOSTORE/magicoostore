@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Loader2, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { AccessoryItem, StoreCollection, StoreOverview } from '../types/store';
 import {
@@ -12,6 +12,9 @@ import { PromoZone } from './PromoZone';
 interface GatewayPortalProps {
   overview: StoreOverview | null;
   lang: Language;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onChangeLanguage: (lang: Language) => void;
   onSelectDivision: (division: StoreCollection) => void;
   onInspectItem: (item: AccessoryItem) => void;
@@ -23,6 +26,9 @@ const FALLBACK_GATEWAY_PROMOS: AccessoryItem[] = [];
 export function GatewayPortal({
   overview,
   lang,
+  loading = false,
+  error = null,
+  onRetry,
   onChangeLanguage,
   onSelectDivision,
   onInspectItem,
@@ -30,7 +36,7 @@ export function GatewayPortal({
 }: GatewayPortalProps) {
   const t = getTranslations(lang);
 
-  const menCount = overview?.men.itemCount ?? 18;
+  const menCount = overview?.men.itemCount ?? 0;
   const womenCount = overview?.women.itemCount ?? 0;
   const pochettesCount = overview?.pochettes?.itemCount ?? 0;
   const promoItems =
@@ -38,12 +44,15 @@ export function GatewayPortal({
       ? overview.promoItems
       : FALLBACK_GATEWAY_PROMOS;
 
-  const rawMenCats = overview?.men.categories ?? ['Eyewear'];
+  const rawMenCats = overview?.men.categories ?? [];
 
-  const menCategories = rawMenCats
-    .slice(0, 3)
-    .map((c) => translateCategory(c, lang))
-    .join(' · ');
+  const menCategories =
+    rawMenCats.length > 0
+      ? rawMenCats
+          .slice(0, 3)
+          .map((c) => translateCategory(c, lang))
+          .join(' · ')
+      : t.nav.menShort;
   const pochettesCategories = t.pochettes.unisex;
 
   return (
@@ -63,7 +72,7 @@ export function GatewayPortal({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
           <h1
             id="gateway-heading"
-            className="font-display text-3xl sm:text-4xl md:text-5xl font-semibold text-zinc-950 tracking-tight leading-[1.08] text-balance"
+            className="font-women-display text-2xl sm:text-3xl md:text-[38px] lg:text-[42px] font-semibold text-zinc-950 ltr:tracking-[0.08em] ltr:uppercase leading-[1.12] text-balance"
           >
             {t.gateway.heading}
           </h1>
@@ -71,17 +80,69 @@ export function GatewayPortal({
         </div>
       </div>
 
-      {/* Head-of-Section Promotional Articles Zone */}
-      <PromoZone
-        items={promoItems}
-        lang={lang}
-        variant="light"
-        onInspectItem={onInspectItem}
-        onAddToBag={onAddToBag}
-      />
+      {loading ? (
+        <div aria-busy="true" role="status" className="space-y-4">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600">
+            <Loader2 className="w-4 h-4 animate-spin text-zinc-800" aria-hidden="true" />
+            <span>
+              {lang === 'fr'
+                ? 'Chargement de la collection...'
+                : lang === 'ar'
+                  ? 'جاري تحميل المجموعة...'
+                  : 'Loading atelier collection...'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 md:gap-5 items-stretch">
+            {[1, 2, 3].map((slot) => (
+              <div
+                key={slot}
+                className="rounded-3xl bg-zinc-200/75 border border-zinc-200 min-h-[240px] sm:min-h-[290px] lg:min-h-[460px] p-5 md:p-6 flex flex-col justify-end animate-pulse"
+              >
+                <div className="space-y-2.5">
+                  <div className="h-3 w-28 rounded bg-zinc-300/80" />
+                  <div className="h-7 w-48 rounded bg-zinc-300/90" />
+                  <div className="h-4 w-56 rounded bg-zinc-300/70" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="rounded-3xl bg-white border border-zinc-200 p-8 md:p-10 text-center max-w-lg mx-auto my-6 shadow-xs space-y-3"
+        >
+          <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p className="text-base font-semibold text-zinc-950">{t.store.loadError}</p>
+          <p className="text-xs text-zinc-500">{error}</p>
+          {onRetry && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={onRetry}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-950 text-white text-xs font-medium inline-flex items-center gap-2 hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.store.retry}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Head-of-Section Promotional Articles Zone */}
+          <PromoZone
+            items={promoItems}
+            lang={lang}
+            variant="light"
+            onInspectItem={onInspectItem}
+            onAddToBag={onAddToBag}
+          />
 
-      {/* Triple Interactive Category Portal Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 md:gap-5 items-stretch">
+          {/* Triple Interactive Category Portal Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 md:gap-5 items-stretch">
         {/* 1. MEN PORTAL CARD */}
         <motion.button
           type="button"
@@ -244,7 +305,9 @@ export function GatewayPortal({
             </div>
           </div>
         </motion.button>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

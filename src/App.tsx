@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BagDrawer } from './components/BagDrawer';
 import { GatewayPortal } from './components/GatewayPortal';
@@ -12,33 +12,38 @@ import type {
   CartEntry,
   OrderRecord,
   StoreCollection,
-  StoreOverview,
 } from './types/store';
-import { ALL_CATALOG_ITEMS, getStoreOverview } from './data/catalog';
+import {
+  buildStoreOverview,
+  fetchCatalogFromApi,
+  inferDivisionFromCategory,
+} from './utils/catalogApi';
 import {
   getDirection,
   getTranslations,
-  isValidLanguage,
   localizeItem,
   parseLanguageFromSearch,
+  resolveInitialLanguage,
   type Language,
 } from './utils/i18n';
-import { computeCartSummary, parseStoreFromSearch } from './utils/storeLogic';
+import {
+  computeCartSummary,
+  getCategoriesForItems,
+  getSubCategoriesForItems,
+  parseStoreFromSearch,
+} from './utils/storeLogic';
 
 const FLOW_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const LANGUAGE_PREFERENCE_STORAGE_KEY = 'magicoo_lang_preference';
 
 function getInitialLanguage(): Language {
-  const fromUrl = parseLanguageFromSearch(window.location.search);
-  if (fromUrl) return fromUrl;
+  let stored: string | null = null;
   try {
-    const stored =
-      window.localStorage.getItem('magicoo_lang') ??
-      window.localStorage.getItem('sera_lang');
-    if (isValidLanguage(stored)) return stored;
+    stored = window.localStorage.getItem(LANGUAGE_PREFERENCE_STORAGE_KEY);
   } catch {
     // Ignore storage access restrictions
   }
-  return 'en';
+  return resolveInitialLanguage(window.location.search, stored);
 }
 
 export default function App() {
@@ -47,7 +52,60 @@ export default function App() {
     const fromUrl = parseStoreFromSearch(window.location.search);
     return fromUrl ?? 'gateway';
   });
-  const [overview] = useState<StoreOverview>(() => getStoreOverview());
+  const [allItems, setAllItems] = useState<AccessoryItem[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+
+    setCatalogLoading(true);
+    setCatalogError(null);
+
+    try {
+      const items = await fetchCatalogFromApi(controller.signal);
+      if (!controller.signal.aborted) {
+        setAllItems(items);
+        setCatalogLoading(false);
+      }
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setCatalogError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to retrieve catalog from Google Sheets.'
+      );
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog();
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, [loadCatalog]);
+
+  const overview = useMemo(() => buildStoreOverview(allItems), [allItems]);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedSubCategory, setSelectedSubCategory] = useState('All');
+  const availableCategories = useMemo(
+    () => getCategoriesForItems(allItems),
+    [allItems]
+  );
+  const availableSubCategories = useMemo(() => {
+    const scopedItems =
+      activeView === 'gateway'
+        ? allItems
+        : allItems.filter((item) => item.division === activeView);
+    return getSubCategoriesForItems(scopedItems, selectedCategory);
+  }, [allItems, activeView, selectedCategory]);
+
   const [inspectedItem, setInspectedItem] = useState<AccessoryItem | null>(null);
   const [bagOpen, setBagOpen] = useState(
     () => new URLSearchParams(window.location.search).get('page') === 'bag'
@@ -83,12 +141,9 @@ export default function App() {
     }
     return [];
   });
-  const [refreshToken, setRefreshToken] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [promoOnly, setPromoOnly] = useState(false);
-  const allItems = ALL_CATALOG_ITEMS;
 
   const t = getTranslations(lang);
   const dir = getDirection(lang);
@@ -97,11 +152,6 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
     document.title = t.documentTitle;
-    try {
-      window.localStorage.setItem('magicoo_lang', lang);
-    } catch {
-      // Ignore storage access restrictions
-    }
   }, [lang, dir, t.documentTitle]);
 
   useEffect(() => {
@@ -131,12 +181,24 @@ export default function App() {
 
   const handleLanguageChange = (nextLang: Language) => {
     setLang(nextLang);
+    try {
+      window.localStorage.setItem(LANGUAGE_PREFERENCE_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignore storage access restrictions
+    }
     const url = new URL(window.location.href);
     url.searchParams.set('lang', nextLang);
     window.history.replaceState({}, '', url.toString());
   };
 
-  const navigateTo = (view: 'gateway' | StoreCollection) => {
+  const navigateTo = (
+    view: 'gateway' | StoreCollection,
+    options?: { preserveFilters?: boolean }
+  ) => {
+    if (!options?.preserveFilters && view !== activeView) {
+      setSelectedCategory('All');
+      setSelectedSubCategory('All');
+    }
     setActiveView(view);
     setInspectedItem(null);
     setBagOpen(false);
@@ -257,7 +319,6 @@ export default function App() {
     } catch {
       // Ignore storage access restrictions
     }
-    setRefreshToken((n) => n + 1);
   };
 
   const cartSummary = computeCartSummary(cart);
@@ -323,27 +384,42 @@ export default function App() {
         onSearchChange={setSearchQuery}
         selectedCategory={selectedCategory}
         onSelectCategory={(cat) => {
-          if (cat === 'Phone Pouches') {
-            setSelectedCategory('All');
-            navigateTo('pochettes');
+          setSelectedCategory(cat);
+          setSelectedSubCategory('All');
+          if (cat === 'All') {
+            if (activeView === 'gateway') {
+              const firstDivision: StoreCollection =
+                overview.men.itemCount > 0
+                  ? 'men'
+                  : overview.women.itemCount > 0
+                    ? 'women'
+                    : overview.pochettes && overview.pochettes.itemCount > 0
+                      ? 'pochettes'
+                      : 'men';
+              navigateTo(firstDivision, { preserveFilters: true });
+            }
             return;
           }
-          setSelectedCategory(cat);
-          if (activeView === 'gateway' || activeView === 'pochettes') {
-            navigateTo('men');
+          const matchedItem = allItems.find(
+            (item) => item.category.trim().toLowerCase() === cat.trim().toLowerCase()
+          );
+          const targetDivision =
+            matchedItem?.division ?? inferDivisionFromCategory(cat);
+          if (activeView !== targetDivision) {
+            navigateTo(targetDivision, { preserveFilters: true });
           }
         }}
-        categories={[
-          'All',
-          'Eyewear',
-        ]}
+        categories={availableCategories}
+        selectedSubCategory={selectedSubCategory}
+        onSelectSubCategory={setSelectedSubCategory}
+        subCategories={availableSubCategories}
         onInspectItem={openProductPage}
         liveSearchItems={allItems}
         promoOnly={promoOnly}
         onTogglePromoOnly={() => setPromoOnly(!promoOnly)}
-        menCount={overview?.men.itemCount ?? 18}
-        womenCount={overview?.women.itemCount ?? 0}
-        pochettesCount={overview?.pochettes?.itemCount ?? 0}
+        menCount={overview.men.itemCount}
+        womenCount={overview.women.itemCount}
+        pochettesCount={overview.pochettes?.itemCount ?? 0}
       />
 
       <main className="flex-1 relative overflow-x-clip">
@@ -423,6 +499,9 @@ export default function App() {
               <GatewayPortal
                 overview={overview}
                 lang={lang}
+                loading={catalogLoading}
+                error={catalogError}
+                onRetry={() => void loadCatalog()}
                 onChangeLanguage={handleLanguageChange}
                 onSelectDivision={(division) => navigateTo(division)}
                 onInspectItem={openProductPage}
@@ -440,8 +519,11 @@ export default function App() {
             >
               <StoreView
                 division={activeView}
+                allItems={allItems}
+                loading={catalogLoading}
+                error={catalogError}
+                onRetry={() => void loadCatalog()}
                 lang={lang}
-                refreshToken={refreshToken}
                 onChangeLanguage={handleLanguageChange}
                 onSwitchDivision={(division) => navigateTo(division)}
                 onInspectItem={openProductPage}
@@ -450,6 +532,8 @@ export default function App() {
                 onSearchChange={setSearchQuery}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
+                selectedSubCategory={selectedSubCategory}
+                onSelectSubCategory={setSelectedSubCategory}
                 promoOnly={promoOnly}
               />
             </motion.div>

@@ -21,7 +21,12 @@ import {
   LANGUAGE_OPTIONS,
   type Language,
 } from '../utils/i18n';
-import { formatCurrency } from '../utils/storeLogic';
+import {
+  isImgbbPageUrl,
+  PRODUCT_IMAGE_PLACEHOLDER,
+  warnImageLoadFailure,
+} from '../utils/catalogApi';
+import { formatCurrency, formatSubCategoryLabel } from '../utils/storeLogic';
 
 interface TopBarProps {
   activeView: 'gateway' | StoreCollection | 'bag';
@@ -41,6 +46,9 @@ interface TopBarProps {
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
   categories?: string[];
+  selectedSubCategory?: string;
+  onSelectSubCategory?: (subCategory: string) => void;
+  subCategories?: string[];
   onInspectItem?: (item: AccessoryItem) => void;
   liveSearchItems?: AccessoryItem[];
   promoOnly?: boolean;
@@ -68,11 +76,14 @@ export function TopBar({
   selectedCategory = 'All',
   onSelectCategory,
   categories = [],
+  selectedSubCategory = 'All',
+  onSelectSubCategory,
+  subCategories = [],
   onInspectItem,
   liveSearchItems = [],
   promoOnly = false,
   onTogglePromoOnly,
-  menCount = 18,
+  menCount = 0,
   womenCount = 0,
   pochettesCount = 0,
 }: TopBarProps) {
@@ -96,6 +107,7 @@ export function TopBar({
         const text = [
           item.name,
           item.category,
+          item.subCategory ?? '',
           item.sku,
           item.material,
           localized.name,
@@ -109,11 +121,7 @@ export function TopBar({
       .slice(0, 5);
   }, [searchQuery, liveSearchItems, lang]);
 
-  const defaultCategories = [
-    'All',
-    'Eyewear',
-  ];
-  const filterCategories = categories.length > 0 ? categories : defaultCategories;
+  const filterCategories = categories.length > 0 ? categories : ['All'];
 
   const handleSelectSearchItem = (item: AccessoryItem) => {
     setSearchFocused(false);
@@ -477,6 +485,13 @@ export function TopBar({
                   </div>
                   {matchingLiveItems.map((item) => {
                     const loc = localizeItem(item, lang);
+                    const trimmedImg = item.imageUrl?.trim();
+                    const isViewerPage = trimmedImg ? isImgbbPageUrl(trimmedImg) : false;
+                    if (trimmedImg && isViewerPage) {
+                      warnImageLoadFailure(trimmedImg, 'ibb.co page URL is not a direct image URL');
+                    }
+                    const thumbSrc =
+                      trimmedImg && !isViewerPage ? trimmedImg : PRODUCT_IMAGE_PLACEHOLDER;
                     return (
                       <button
                         key={item.id}
@@ -493,14 +508,28 @@ export function TopBar({
                         }`}
                       >
                         <img
-                          src={item.imageUrl || 'images/brand_logo.png'}
+                          src={thumbSrc}
                           alt={loc.name}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (!target.dataset.triedFallback) {
+                              if (trimmedImg) {
+                                warnImageLoadFailure(trimmedImg);
+                              }
+                              target.dataset.triedFallback = 'true';
+                              target.src = PRODUCT_IMAGE_PLACEHOLDER;
+                            }
+                          }}
                           className="w-10 h-10 rounded-lg object-cover bg-zinc-200 shrink-0"
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold truncate">{loc.name}</p>
                           <p className="text-[11px] opacity-70 truncate">
-                            {loc.category} · {item.sku}
+                            {loc.category}
+                            {item.subCategory ? ` · ${formatSubCategoryLabel(item.subCategory)}` : ''}
+                            {' · '}
+                            {item.sku}
                           </p>
                         </div>
                         <span className="text-xs font-bold shrink-0">
@@ -518,7 +547,13 @@ export function TopBar({
           <button
             type="button"
             onClick={() => setFilterSheetOpen(true)}
-            aria-label="Filter options"
+            aria-label={
+              lang === 'fr'
+                ? 'Options de filtrage'
+                : lang === 'ar'
+                  ? 'خيارات التصفية'
+                  : 'Filter options'
+            }
             className={`w-10 h-10 md:h-11 md:w-11 shrink-0 flex items-center justify-center rounded-full md:rounded-2xl border transition-all duration-200 cursor-pointer ${
               isWomen
                 ? 'bg-[#FBF9F3] border-[#4A1C21]/20 text-[#4A1C21] shadow-[0_2px_8px_rgba(74,28,33,0.04)] hover:bg-[#4A1C21] hover:text-[#F7F3E9]'
@@ -932,7 +967,8 @@ export function TopBar({
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {filterCategories.map((cat) => {
-                        const isSelected = selectedCategory === cat;
+                        const isSelected =
+                          selectedCategory.trim().toLowerCase() === cat.trim().toLowerCase();
                         return (
                           <button
                             key={cat}
@@ -966,12 +1002,61 @@ export function TopBar({
                     </div>
                   </div>
 
+                  {/* Sub-category Pills (when sub-categories are present) */}
+                  {subCategories.length > 1 && onSelectSubCategory && (
+                    <div className="mb-5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-2.5">
+                        {t.store.subCategoryLabel}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {subCategories.map((subCat) => {
+                          const isSelected =
+                            selectedSubCategory.trim().toLowerCase() === subCat.trim().toLowerCase();
+                          const displayLabel =
+                            subCat.toLowerCase() === 'all'
+                              ? t.categories.All
+                              : formatSubCategoryLabel(subCat);
+                          return (
+                            <button
+                              key={subCat}
+                              type="button"
+                              onClick={() => {
+                                onSelectSubCategory(subCat);
+                                setFilterSheetOpen(false);
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                                isSelected
+                                  ? isWomen
+                                    ? 'bg-[#4A1C21] text-[#F7F3E9] shadow-sm'
+                                    : isMen
+                                    ? 'bg-[#183630] text-[#F2EDE3] shadow-sm'
+                                    : isPochettes
+                                    ? 'bg-[#263B4A] text-[#F4EFE4] shadow-sm'
+                                    : 'bg-[#7D3C1B] text-white shadow-sm'
+                                  : isWomen
+                                  ? 'bg-[#F4EFE2] text-[#5E4948] hover:text-[#4A1C21]'
+                                  : isMen
+                                  ? 'bg-[#E3DAC9]/75 text-[#3B524C] hover:text-[#183630]'
+                                  : isPochettes
+                                  ? 'bg-[#EAE1D0]/75 text-[#3B5160] hover:text-[#263B4A]'
+                                  : 'bg-[#FAF7F2] text-zinc-700 hover:text-zinc-950'
+                              }`}
+                            >
+                              {displayLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Action Buttons */}
                   <div className="flex items-center gap-2 pt-3 border-t border-inherit/40">
                     <button
                       type="button"
                       onClick={() => {
                         onSelectCategory?.('All');
+                        onSelectSubCategory?.('All');
                         onSearchChange?.('');
                         setFilterSheetOpen(false);
                       }}

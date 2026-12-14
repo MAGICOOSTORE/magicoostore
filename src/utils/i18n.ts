@@ -6,6 +6,8 @@ import type {
 
 export type Language = 'en' | 'fr' | 'ar';
 
+export const DEFAULT_LANGUAGE: Language = 'fr';
+
 export interface LanguageOption {
   code: Language;
   shortLabel: string;
@@ -14,8 +16,8 @@ export interface LanguageOption {
 }
 
 export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  { code: 'en', shortLabel: 'EN', nativeLabel: 'English', dir: 'ltr' },
   { code: 'fr', shortLabel: 'FR', nativeLabel: 'Français', dir: 'ltr' },
+  { code: 'en', shortLabel: 'EN', nativeLabel: 'English', dir: 'ltr' },
   { code: 'ar', shortLabel: 'AR', nativeLabel: 'العربية', dir: 'rtl' },
 ];
 
@@ -94,6 +96,8 @@ export interface TranslationBundle {
     searchCloseAria: string;
     searchPlaceholder: (title: string) => string;
     categoryFilterAria: string;
+    subCategoryFilterAria: string;
+    subCategoryLabel: string;
     loadError: string;
     retry: string;
     emptyTitle: string;
@@ -273,6 +277,8 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       searchPlaceholder: (title) =>
         `Search ${title.toLowerCase()} by name, material, or SKU...`,
       categoryFilterAria: 'Filter by category',
+      subCategoryFilterAria: 'Filter by sub-category',
+      subCategoryLabel: 'Sub-category',
       loadError: 'Unable to load store items right now.',
       retry: 'Retry',
       emptyTitle: 'No matching pieces',
@@ -471,6 +477,8 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       searchPlaceholder: (title) =>
         `Rechercher dans ${title.toLowerCase()} par nom, matière ou référence...`,
       categoryFilterAria: 'Filtrer par catégorie',
+      subCategoryFilterAria: 'Filtrer par sous-catégorie',
+      subCategoryLabel: 'Sous-catégorie',
       loadError: 'Impossible de charger les articles pour le moment.',
       retry: 'Réessayer',
       emptyTitle: 'Aucune pièce correspondante',
@@ -1019,6 +1027,8 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       searchCloseAria: 'إغلاق البحث',
       searchPlaceholder: (title) => `ابحث في ${title} بالاسم أو الخامة أو الرمز...`,
       categoryFilterAria: 'تصفية حسب الفئة',
+      subCategoryFilterAria: 'تصفية حسب الفئة الفرعية',
+      subCategoryLabel: 'الفئة الفرعية',
       loadError: 'تعذر تحميل عناصر المتجر حالياً.',
       retry: 'إعادة المحاولة',
       emptyTitle: 'لا توجد قطع مطابقة',
@@ -1506,12 +1516,21 @@ export function getDirection(lang: Language): 'ltr' | 'rtl' {
 }
 
 export function getTranslations(lang: Language): TranslationBundle {
-  return BUNDLES[lang] ?? BUNDLES.en;
+  return BUNDLES[lang] ?? BUNDLES[DEFAULT_LANGUAGE];
 }
 
 export function translateCategory(category: string, lang: Language): string {
   const bundle = getTranslations(lang);
-  return bundle.categories[category] ?? category;
+  if (bundle.categories[category]) {
+    return bundle.categories[category];
+  }
+  const normalized = category.trim().toLowerCase();
+  for (const [key, value] of Object.entries(bundle.categories)) {
+    if (key.toLowerCase() === normalized) {
+      return value;
+    }
+  }
+  return category;
 }
 
 export function localizeItem(item: AccessoryItem, lang: Language): AccessoryItem {
@@ -1549,4 +1568,14 @@ export function parseLanguageFromSearch(search: string): Language | null {
   const params = new URLSearchParams(search);
   const langParam = params.get('lang');
   return isValidLanguage(langParam) ? langParam : null;
+}
+
+export function resolveInitialLanguage(
+  search: string,
+  storedPreference?: string | null
+): Language {
+  const fromUrl = parseLanguageFromSearch(search);
+  if (fromUrl) return fromUrl;
+  if (isValidLanguage(storedPreference)) return storedPreference;
+  return DEFAULT_LANGUAGE;
 }

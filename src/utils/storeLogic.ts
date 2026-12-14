@@ -19,31 +19,86 @@ export function formatCurrency(amount: number): string {
   return `${formatted} MAD`;
 }
 
+function normalizeFilterValue(value: string | undefined): string {
+  return (value ?? '').trim().replace(/\s+/g, ' ');
+}
+
 export function getCategoriesForItems(items: AccessoryItem[]): string[] {
-  const unique = new Set<string>();
+  const seen = new Map<string, string>();
   for (const item of items) {
-    if (item.category.trim().length > 0) {
-      unique.add(item.category);
+    const clean = normalizeFilterValue(item.category);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, clean);
     }
   }
-  return ['All', ...Array.from(unique)];
+  return ['All', ...Array.from(seen.values())];
+}
+
+export function getSubCategoriesForItems(
+  items: AccessoryItem[],
+  category: string = 'All'
+): string[] {
+  const normalizedCategory = normalizeFilterValue(category).toLowerCase();
+  const seen = new Map<string, string>();
+
+  for (const item of items) {
+    if (
+      normalizedCategory &&
+      normalizedCategory !== 'all' &&
+      normalizeFilterValue(item.category).toLowerCase() !== normalizedCategory
+    ) {
+      continue;
+    }
+
+    const cleanSub = normalizeFilterValue(item.subCategory);
+    if (!cleanSub) continue;
+    const key = cleanSub.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, cleanSub);
+    }
+  }
+
+  return ['All', ...Array.from(seen.values())];
+}
+
+export function formatSubCategoryLabel(subCategory: string): string {
+  const clean = normalizeFilterValue(subCategory);
+  if (!clean || clean.toLowerCase() === 'all') {
+    return 'All';
+  }
+  return clean
+    .toLowerCase()
+    .replace(/\b[a-z]/g, (char) => char.toUpperCase());
 }
 
 export function filterStoreItems(
   items: AccessoryItem[],
   category: string,
-  searchQuery: string
+  searchQuery: string,
+  subCategory: string = 'All'
 ): AccessoryItem[] {
-  const normalizedCategory = category.trim().toLowerCase();
+  const normalizedCategory = normalizeFilterValue(category).toLowerCase();
+  const normalizedSubCategory = normalizeFilterValue(subCategory).toLowerCase();
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   return items.filter((item) => {
     const matchesCategory =
       !normalizedCategory ||
       normalizedCategory === 'all' ||
-      item.category.toLowerCase() === normalizedCategory;
+      normalizeFilterValue(item.category).toLowerCase() === normalizedCategory;
 
     if (!matchesCategory) {
+      return false;
+    }
+
+    const matchesSubCategory =
+      !normalizedSubCategory ||
+      normalizedSubCategory === 'all' ||
+      normalizeFilterValue(item.subCategory).toLowerCase() === normalizedSubCategory;
+
+    if (!matchesSubCategory) {
       return false;
     }
 
@@ -54,6 +109,7 @@ export function filterStoreItems(
     const haystack = [
       item.name,
       item.category,
+      item.subCategory ?? '',
       item.material,
       item.finish,
       item.sku,

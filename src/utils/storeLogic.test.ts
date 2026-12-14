@@ -9,9 +9,11 @@ import {
   createLocalOrderRecord,
   filterStoreItems,
   formatCurrency,
+  formatSubCategoryLabel,
   getCategoriesForItems,
   getMobilePochettes,
   getPromotionalItems,
+  getSubCategoriesForItems,
   isPromotionalItem,
   nextCardIndex,
   parseStoreFromSearch,
@@ -52,19 +54,61 @@ const sampleMenItems: AccessoryItem[] = [
   },
 ];
 
-test('getCategoriesForItems returns All followed by unique categories', () => {
+test('getCategoriesForItems returns All followed by case-insensitive unique categories', () => {
   assert.deepEqual(getCategoriesForItems(sampleMenItems), [
     'All',
     'Timepieces',
     'Eyewear',
   ]);
+  const withDupes: AccessoryItem[] = [
+    { ...sampleMenItems[0], category: 'FEMMES ' },
+    { ...sampleMenItems[1], category: 'femmes' },
+  ];
+  assert.deepEqual(getCategoriesForItems(withDupes), ['All', 'FEMMES']);
 });
 
-test('filterStoreItems filters by category and search query', () => {
+test('getSubCategoriesForItems and formatSubCategoryLabel deduplicate case-insensitively', () => {
+  const womenItems: AccessoryItem[] = [
+    { ...sampleMenItems[0], id: 'w-1', division: 'women', category: 'FEMMES ', subCategory: 'glasses' },
+    { ...sampleMenItems[0], id: 'w-2', division: 'women', category: 'FEMMES', subCategory: ' RINGS ' },
+    { ...sampleMenItems[0], id: 'w-3', division: 'women', category: 'femmes', subCategory: 'rings' },
+    { ...sampleMenItems[0], id: 'w-4', division: 'women', category: 'FEMMES', subCategory: 'chains' },
+    { ...sampleMenItems[0], id: 'w-5', division: 'women', category: 'Silk', subCategory: 'scarves' },
+  ];
+
+  assert.deepEqual(getSubCategoriesForItems(womenItems, 'FEMMES'), [
+    'All',
+    'glasses',
+    'RINGS',
+    'chains',
+  ]);
+  assert.deepEqual(getSubCategoriesForItems(womenItems, 'Silk'), [
+    'All',
+    'scarves',
+  ]);
+  assert.equal(formatSubCategoryLabel('glasses'), 'Glasses');
+  assert.equal(formatSubCategoryLabel('RINGS'), 'Rings');
+  assert.equal(formatSubCategoryLabel('all'), 'All');
+});
+
+test('filterStoreItems filters by category, sub-category (case-insensitive), and search query', () => {
   assert.equal(filterStoreItems(sampleMenItems, 'All', '').length, 2);
   assert.equal(filterStoreItems(sampleMenItems, 'Eyewear', '').length, 1);
   assert.equal(filterStoreItems(sampleMenItems, 'All', 'chronograph')[0].id, 'men-1');
   assert.equal(filterStoreItems(sampleMenItems, 'Eyewear', 'chronograph').length, 0);
+
+  const subItems: AccessoryItem[] = [
+    { ...sampleMenItems[0], id: 'f-1', category: 'FEMMES ', subCategory: 'glasses' },
+    { ...sampleMenItems[1], id: 'f-2', category: 'FEMMES', subCategory: 'rings' },
+  ];
+  assert.deepEqual(
+    filterStoreItems(subItems, ' femmes ', '', ' GLASSES ').map((i) => i.id),
+    ['f-1']
+  );
+  assert.deepEqual(
+    filterStoreItems(subItems, 'FEMMES', 'rings', 'All').map((i) => i.id),
+    ['f-2']
+  );
 });
 
 test('promotional helpers detect discounted articles and calculate percentage', () => {

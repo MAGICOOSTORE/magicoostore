@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { AccessoryItem } from '../types/store';
+import {
+  isImgbbPageUrl,
+  PRODUCT_IMAGE_PLACEHOLDER,
+  warnImageLoadFailure,
+} from '../utils/catalogApi';
 import { getTranslations, localizeItem, type Language } from '../utils/i18n';
 import {
   computeDiscountPercent,
   formatCurrency,
+  formatSubCategoryLabel,
   nextCardIndex,
 } from '../utils/storeLogic';
 import { ProductVisual } from './ProductVisual';
@@ -178,9 +184,22 @@ export function ProductCard({
                 }`}
               >
                 <img
-                  src={src}
+                  src={
+                    isImgbbPageUrl(src)
+                      ? (warnImageLoadFailure(src, 'ibb.co page URL is not a direct image URL'),
+                        PRODUCT_IMAGE_PLACEHOLDER)
+                      : src.trim()
+                  }
                   alt={`${localized.name} ${idx + 1}`}
                   referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (!target.dataset.triedFallback) {
+                      warnImageLoadFailure(src);
+                      target.dataset.triedFallback = 'true';
+                      target.src = PRODUCT_IMAGE_PLACEHOLDER;
+                    }
+                  }}
                   className="w-full h-full object-contain object-center"
                 />
               </button>
@@ -218,6 +237,12 @@ export function ProductCard({
                 }`}
               >
                 <span>{localized.category}</span>
+                {item.subCategory && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatSubCategoryLabel(item.subCategory)}</span>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
                 {discountPct > 0 ? (
                   <span

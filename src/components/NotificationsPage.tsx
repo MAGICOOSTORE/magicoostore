@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import type { AccessoryItem, StoreDivision } from '../types/store';
 import { getTranslations, localizeItem, type Language } from '../utils/i18n';
+import {
+  isImgbbPageUrl,
+  PRODUCT_IMAGE_PLACEHOLDER,
+  warnImageLoadFailure,
+} from '../utils/catalogApi';
 import { formatCurrency } from '../utils/storeLogic';
 
 interface NotificationEntry {
@@ -200,7 +205,7 @@ export function NotificationsPage({
   const isWomen = theme === 'women' || (!theme && isWomenTheme);
   const isMen = theme === 'men';
   const isPochettes = theme === 'pochettes';
-  const copy = COPY[lang] ?? COPY.en;
+  const copy = COPY[lang] ?? COPY.fr;
   const t = getTranslations(lang);
 
   const renderIcon = (type: NotificationEntry['icon']) => {
@@ -359,7 +364,7 @@ export function NotificationsPage({
       <div className="space-y-4">
         {copy.entries.map((entry) => {
           const featuredItem = entry.featuredItemId
-            ? allItems.find((item) => item.id === entry.featuredItemId)
+            ? allItems.find((item) => item.id === entry.featuredItemId) ?? allItems[0]
             : undefined;
           const localizedFeatured = featuredItem
             ? localizeItem(featuredItem, lang)
@@ -453,13 +458,33 @@ export function NotificationsPage({
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {featuredItem.imageUrl && (
-                          <img
-                            src={featuredItem.imageUrl}
-                            alt={localizedFeatured.name}
-                            className="w-12 h-12 rounded-xl object-cover shrink-0 bg-zinc-200"
-                          />
-                        )}
+                        <img
+                          src={(() => {
+                            const trimmed = featuredItem.imageUrl?.trim();
+                            if (!trimmed) return PRODUCT_IMAGE_PLACEHOLDER;
+                            if (isImgbbPageUrl(trimmed)) {
+                              warnImageLoadFailure(
+                                trimmed,
+                                'ibb.co page URL is not a direct image URL'
+                              );
+                              return PRODUCT_IMAGE_PLACEHOLDER;
+                            }
+                            return trimmed;
+                          })()}
+                          alt={localizedFeatured.name}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (!target.dataset.triedFallback) {
+                              if (featuredItem.imageUrl) {
+                                warnImageLoadFailure(featuredItem.imageUrl);
+                              }
+                              target.dataset.triedFallback = 'true';
+                              target.src = PRODUCT_IMAGE_PLACEHOLDER;
+                            }
+                          }}
+                          className="w-12 h-12 rounded-xl object-cover shrink-0 bg-zinc-200"
+                        />
                         <div className="min-w-0">
                           <p className="text-xs font-semibold truncate">
                             {localizedFeatured.name}

@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Gem, Watch } from 'lucide-react';
 import type {
   AccessoryItem,
   StoreCollection,
   SvgProductVariant,
 } from '../types/store';
+import {
+  isImgbbPageUrl,
+  PRODUCT_IMAGE_PLACEHOLDER,
+  warnImageLoadFailure,
+} from '../utils/catalogApi';
 
 interface ProductVisualProps {
   item: AccessoryItem;
@@ -194,6 +199,22 @@ export function ProductVisual({
   fallbackLabel = 'Studio Specimen',
 }: ProductVisualProps & { fallbackLabel?: string }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [placeholderFailed, setPlaceholderFailed] = useState(false);
+
+  const trimmedImageUrl = item.imageUrl?.trim();
+  const isViewerPage = trimmedImageUrl ? isImgbbPageUrl(trimmedImageUrl) : false;
+
+  useEffect(() => {
+    setImgFailed(false);
+    setPlaceholderFailed(false);
+    if (trimmedImageUrl && isViewerPage) {
+      warnImageLoadFailure(
+        trimmedImageUrl,
+        'ibb.co page URL is not a direct image URL, falling back to MAGICOO placeholder'
+      );
+    }
+  }, [trimmedImageUrl, isViewerPage]);
+
   const resolvedFit =
     fit ??
     (item.division === 'pochettes' ||
@@ -211,20 +232,36 @@ export function ProductVisual({
           ? 'bg-[#EAE1D0]'
           : 'bg-zinc-50';
 
-  if (item.imageUrl && !imgFailed) {
+  if (trimmedImageUrl && !isViewerPage && !imgFailed) {
     return (
       <div className={`relative w-full h-full overflow-hidden ${imgWellBg} ${className}`}>
         <img
-          src={item.imageUrl}
+          src={trimmedImageUrl}
           alt={item.name}
           referrerPolicy="no-referrer"
           loading={priority ? 'eager' : 'lazy'}
-          onError={() => setImgFailed(true)}
+          onError={() => {
+            warnImageLoadFailure(trimmedImageUrl);
+            setImgFailed(true);
+          }}
           className={`w-full h-full ${
             resolvedFit === 'contain'
               ? 'object-contain object-center'
               : 'object-cover object-center'
           }`}
+        />
+      </div>
+    );
+  }
+
+  if (!item.svgVariant && !placeholderFailed) {
+    return (
+      <div className={`relative w-full h-full overflow-hidden ${imgWellBg} ${className}`}>
+        <img
+          src={PRODUCT_IMAGE_PLACEHOLDER}
+          alt={item.name || fallbackLabel}
+          onError={() => setPlaceholderFailed(true)}
+          className="w-full h-full object-contain object-center"
         />
       </div>
     );

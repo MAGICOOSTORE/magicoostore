@@ -24,6 +24,7 @@ export interface AccessoryItem {
   databaseSource: DatabaseSource;
   name: string;
   category: string;
+  subCategory?: string;
   price: number;
   material: string;
   finish: string;

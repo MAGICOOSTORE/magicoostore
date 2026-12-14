@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Check, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import type { AccessoryItem } from '../types/store';
 import {
   getDivisionLabel,
@@ -8,7 +8,17 @@ import {
   localizeItem,
   type Language,
 } from '../utils/i18n';
-import { computeDiscountPercent, formatCurrency } from '../utils/storeLogic';
+import {
+  isImgbbPageUrl,
+  PRODUCT_IMAGE_PLACEHOLDER,
+  warnImageLoadFailure,
+} from '../utils/catalogApi';
+import {
+  computeDiscountPercent,
+  formatCurrency,
+  formatSubCategoryLabel,
+  nextCardIndex,
+} from '../utils/storeLogic';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ProductVisual } from './ProductVisual';
 
@@ -52,11 +62,13 @@ export function ProductDetailSheet({
         ? [item.imageUrl]
         : [];
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
   const [clickPulse, setClickPulse] = useState(0);
   const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
     setActiveImgIdx(0);
+    setSlideDirection(1);
     setClickPulse(0);
     setJustAdded(false);
   }, [item.id]);
@@ -82,6 +94,18 @@ export function ProductDetailSheet({
       ? { ...localized, imageUrl: activeImage }
       : localized;
   const hasGallery = gallery.length > 1;
+
+  const stepSlide = (direction: 'prev' | 'next') => {
+    if (!hasGallery) return;
+    setSlideDirection(direction === 'next' ? 1 : -1);
+    setActiveImgIdx((prev) => nextCardIndex(prev, gallery.length, direction));
+  };
+
+  const selectSlide = (idx: number) => {
+    if (idx === activeImgIdx) return;
+    setSlideDirection(idx > activeImgIdx ? 1 : -1);
+    setActiveImgIdx(idx);
+  };
 
   return (
     <section
@@ -130,26 +154,160 @@ export function ProductDetailSheet({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
         <div className="lg:col-span-6 space-y-3">
           <div
-            className={`w-full overflow-hidden border ${
+            role={hasGallery ? 'region' : undefined}
+            aria-roledescription={hasGallery ? 'carousel' : undefined}
+            aria-label={hasGallery ? t.card.photoGalleryAria : undefined}
+            tabIndex={hasGallery ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (!hasGallery) return;
+              if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                stepSlide('next');
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                stepSlide('prev');
+              }
+            }}
+            className={`relative group w-full overflow-hidden border select-none focus-visible:outline-2 focus-visible:outline-offset-2 ${
               hasGallery || item.division === 'pochettes' || item.category === 'Eyewear'
                 ? 'aspect-square'
                 : 'aspect-[4/3] max-h-[340px] sm:max-h-none'
             } ${
               isCrimson
-                ? 'rounded-lg bg-[#EFEAD8] border-[#4A1C21]/18'
+                ? 'rounded-lg bg-[#EFEAD8] border-[#4A1C21]/18 focus-visible:outline-[#4A1C21]'
                 : isForest
-                  ? 'rounded-2xl bg-[#EAE2D3] border-[#183630]/18'
+                  ? 'rounded-2xl bg-[#EAE2D3] border-[#183630]/18 focus-visible:outline-[#183630]'
                   : isSlate
-                    ? 'rounded-2xl bg-[#EAE1D0] border-[#263B4A]/18'
-                    : 'rounded-2xl bg-zinc-50 border-zinc-200/80'
+                    ? 'rounded-2xl bg-[#EAE1D0] border-[#263B4A]/18 focus-visible:outline-[#263B4A]'
+                    : 'rounded-2xl bg-zinc-50 border-zinc-200/80 focus-visible:outline-zinc-900'
             }`}
           >
-            <ProductVisual
-              item={visualItem}
-              fallbackLabel={t.card.specimenFallback}
-              fit="contain"
-              priority
-            />
+            <AnimatePresence initial={false} mode="wait" custom={slideDirection}>
+              <motion.div
+                key={`pdp-slide-${activeImgIdx}-${activeImage ?? 'placeholder'}`}
+                custom={slideDirection}
+                initial={hasGallery ? { opacity: 0.45, x: slideDirection * 36 } : false}
+                animate={{ opacity: 1, x: 0 }}
+                exit={hasGallery ? { opacity: 0.35, x: -slideDirection * 36 } : undefined}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                drag={hasGallery ? 'x' : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.2}
+                onDragEnd={(_e, info) => {
+                  if (!hasGallery) return;
+                  if (info.offset.x < -40 || info.velocity.x < -300) {
+                    stepSlide('next');
+                  } else if (info.offset.x > 40 || info.velocity.x > 300) {
+                    stepSlide('prev');
+                  }
+                }}
+                className={`w-full h-full ${hasGallery ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              >
+                <ProductVisual
+                  item={visualItem}
+                  fallbackLabel={t.card.specimenFallback}
+                  fit="contain"
+                  priority
+                />
+              </motion.div>
+            </AnimatePresence>
+
+            {hasGallery && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => stepSlide('prev')}
+                  aria-label={t.card.prevAria}
+                  className={`absolute start-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full shadow-md border flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                    isCrimson
+                      ? 'bg-[#FBF9F3]/95 text-[#4A1C21] border-[#4A1C21]/20 hover:bg-[#4A1C21] hover:text-[#F7F3E9]'
+                      : isForest
+                        ? 'bg-[#FAF8F4]/95 text-[#183630] border-[#183630]/20 hover:bg-[#183630] hover:text-[#F2EDE3]'
+                        : isSlate
+                          ? 'bg-[#FAF7F0]/95 text-[#263B4A] border-[#263B4A]/20 hover:bg-[#263B4A] hover:text-[#F4EFE4]'
+                          : 'bg-white/95 text-zinc-900 border-zinc-200 hover:bg-zinc-950 hover:text-white'
+                  }`}
+                >
+                  <ChevronLeft className="w-5 h-5 rtl:rotate-180" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => stepSlide('next')}
+                  aria-label={t.card.nextAria}
+                  className={`absolute end-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full shadow-md border flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                    isCrimson
+                      ? 'bg-[#FBF9F3]/95 text-[#4A1C21] border-[#4A1C21]/20 hover:bg-[#4A1C21] hover:text-[#F7F3E9]'
+                      : isForest
+                        ? 'bg-[#FAF8F4]/95 text-[#183630] border-[#183630]/20 hover:bg-[#183630] hover:text-[#F2EDE3]'
+                        : isSlate
+                          ? 'bg-[#FAF7F0]/95 text-[#263B4A] border-[#263B4A]/20 hover:bg-[#263B4A] hover:text-[#F4EFE4]'
+                          : 'bg-white/95 text-zinc-900 border-zinc-200 hover:bg-zinc-950 hover:text-white'
+                  }`}
+                >
+                  <ChevronRight className="w-5 h-5 rtl:rotate-180" aria-hidden="true" />
+                </button>
+
+                <span
+                  dir="ltr"
+                  className={`pointer-events-none absolute top-3 end-3 z-10 px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums backdrop-blur-xs ${
+                    isCrimson
+                      ? 'bg-[#261114]/75 text-[#FBF9F3]'
+                      : isForest
+                        ? 'bg-[#112622]/75 text-[#FAF8F4]'
+                        : isSlate
+                          ? 'bg-[#1B2B36]/80 text-[#FAF7F0]'
+                          : 'bg-zinc-950/75 text-white'
+                  }`}
+                >
+                  {activeImgIdx + 1} / {gallery.length}
+                </span>
+
+                <div className="absolute bottom-3 inset-x-0 z-10 flex items-center justify-center gap-1.5 pointer-events-none">
+                  <div
+                    className={`pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-xs border ${
+                      isCrimson
+                        ? 'bg-[#FBF9F3]/85 border-[#4A1C21]/15'
+                        : isForest
+                          ? 'bg-[#FAF8F4]/85 border-[#183630]/15'
+                          : isSlate
+                            ? 'bg-[#FAF7F0]/85 border-[#263B4A]/15'
+                            : 'bg-white/85 border-zinc-200/80'
+                    }`}
+                  >
+                    {gallery.map((src, idx) => {
+                      const active = idx === activeImgIdx;
+                      return (
+                        <button
+                          key={`dot-${src}`}
+                          type="button"
+                          onClick={() => selectSlide(idx)}
+                          aria-label={t.card.selectPhotoAria(idx + 1, gallery.length)}
+                          aria-pressed={active}
+                          className={`h-2 rounded-full transition-all cursor-pointer ${
+                            active
+                              ? isCrimson
+                                ? 'w-5 bg-[#4A1C21]'
+                                : isForest
+                                  ? 'w-5 bg-[#183630]'
+                                  : isSlate
+                                    ? 'w-5 bg-[#263B4A]'
+                                    : 'w-5 bg-zinc-950'
+                              : isCrimson
+                                ? 'w-2 bg-[#4A1C21]/30 hover:bg-[#4A1C21]/55'
+                                : isForest
+                                  ? 'w-2 bg-[#183630]/30 hover:bg-[#183630]/55'
+                                  : isSlate
+                                    ? 'w-2 bg-[#263B4A]/30 hover:bg-[#263B4A]/55'
+                                    : 'w-2 bg-zinc-400/60 hover:bg-zinc-600'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {hasGallery && (
@@ -166,7 +324,7 @@ export function ProductDetailSheet({
                   <button
                     key={src}
                     type="button"
-                    onClick={() => setActiveImgIdx(idx)}
+                    onClick={() => selectSlide(idx)}
                     aria-pressed={active}
                     aria-label={t.card.selectPhotoAria(idx + 1, gallery.length)}
                     className={`aspect-square overflow-hidden border transition-all cursor-pointer ${
@@ -196,9 +354,22 @@ export function ProductDetailSheet({
                     }`}
                   >
                     <img
-                      src={src}
+                      src={
+                        isImgbbPageUrl(src)
+                          ? (warnImageLoadFailure(src, 'ibb.co page URL is not a direct image URL'),
+                            PRODUCT_IMAGE_PLACEHOLDER)
+                          : src.trim()
+                      }
                       alt={`${localized.name} ${idx + 1}`}
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.triedFallback) {
+                          warnImageLoadFailure(src);
+                          target.dataset.triedFallback = 'true';
+                          target.src = PRODUCT_IMAGE_PLACEHOLDER;
+                        }
+                      }}
                       className="w-full h-full object-contain object-center"
                     />
                   </button>
@@ -224,6 +395,12 @@ export function ProductDetailSheet({
               <span>{divisionTitle}</span>
               <span aria-hidden="true">·</span>
               <span>{localized.category}</span>
+              {item.subCategory && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatSubCategoryLabel(item.subCategory)}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span dir="ltr" className="font-mono tabular-nums">
                 {item.sku}

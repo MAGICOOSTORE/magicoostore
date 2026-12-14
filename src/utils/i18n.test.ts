@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AccessoryItem } from '../types/store';
 import {
+  DEFAULT_LANGUAGE,
   getDirection,
   getDivisionLabel,
   getTranslations,
   isValidLanguage,
   localizeItem,
   parseLanguageFromSearch,
+  resolveInitialLanguage,
   translateCategory,
 } from './i18n';
 
@@ -33,7 +35,8 @@ test('getDirection returns rtl for Arabic and ltr for English and French', () =>
   assert.equal(getDirection('en'), 'ltr');
 });
 
-test('isValidLanguage and parseLanguageFromSearch handle valid and invalid inputs', () => {
+test('isValidLanguage, parseLanguageFromSearch, and resolveInitialLanguage default to French', () => {
+  assert.equal(DEFAULT_LANGUAGE, 'fr');
   assert.equal(isValidLanguage('ar'), true);
   assert.equal(isValidLanguage('fr'), true);
   assert.equal(isValidLanguage('en'), true);
@@ -41,6 +44,12 @@ test('isValidLanguage and parseLanguageFromSearch handle valid and invalid input
   assert.equal(parseLanguageFromSearch('?store=men&lang=ar'), 'ar');
   assert.equal(parseLanguageFromSearch('?lang=fr'), 'fr');
   assert.equal(parseLanguageFromSearch('?lang=xx'), null);
+  assert.equal(resolveInitialLanguage('', null), 'fr');
+  assert.equal(resolveInitialLanguage('?store=men', undefined), 'fr');
+  assert.equal(resolveInitialLanguage('?lang=invalid', 'invalid'), 'fr');
+  assert.equal(resolveInitialLanguage('', 'en'), 'en');
+  assert.equal(resolveInitialLanguage('', 'ar'), 'ar');
+  assert.equal(resolveInitialLanguage('?lang=ar', 'en'), 'ar');
 });
 
 test('translateCategory translates canonical categories across en, fr, ar', () => {
